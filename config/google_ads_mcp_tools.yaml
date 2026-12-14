@@ -1,0 +1,9 @@
+# Google Ads MCP лише на читання: агенту аналітики не потрібні зміни в кабінеті.
+# Формат — tools_config.yaml з github.com/googleads/google-ads-mcp
+namespaces:
+  customers: true   # customers_list_accessible_customers
+  search: true      # search_search (GAQL)
+  metadata: true    # metadata_get_resource_metadata
+  labels: false
+  assets: false
+  criteria: false

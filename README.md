@@ -50,6 +50,7 @@ pip install -r requirements.txt && python -m src.run --all-clients --date 2026-1
 | `src/mcp_crm.py` | MCP-сервер `daily-pulse`: CRM-агрегати, payload звіту, історія кампанії |
 | `config/rules.yaml`, `config/clients.yaml` | пороги правил, клієнти (KPI, цілі, бюджети, канали доставки) |
 | `prompts/insights_system.md` | системний промпт для інсайтів |
+| `config/google_ads_mcp_tools.yaml` | Google Ads MCP у режимі лише читання |
 | `.claude/commands/` | `/daily-report`, `/weekly-report`, `/why` для Claude Code |
 | `.github/workflows/` | cron daily (09:00 Київ), weekly (пн 09:30), tests |
 | `scripts/gen_synthetic.py` | 3 клієнти × 60 днів + 5 вшитих аномалій |
@@ -89,21 +90,58 @@ Retargeting Video, нульова доставка Retargeting Catalog) і **0**
 
 ## Джерела даних і MCP
 
-`.mcp.json` підключає три сервери для Claude Code:
+`.mcp.json` підключає два сервери для Claude Code:
 
 - **`daily-pulse`** (`python -m src.mcp_crm`) — `list_clients`, `crm_daily_summary` (лише агрегати,
   без персональних даних), `daily_pulse_payload`, `campaign_history`.
-- **`meta-ads`** — Meta Ads MCP (`META_ADS_MCP_URL`). У claude.ai його можна підключити як конектор.
-  Дані з нього зберігаються в `raw/meta/<account>.json` (`source: meta_mcp`). Для cron без людини
-  використовуйте `source: meta_api` + `META_ACCESS_TOKEN` (Graph API v21.0).
-- **`google-ads`** — **ще не підключено**. Варіанти:
-  1. MCP: офіційний `googleads/google-ads-mcp` (у `.mcp.json` він уже прописаний як приклад; перевірте
-     актуальну команду запуску в його README). Потрібні `GOOGLE_ADS_DEVELOPER_TOKEN`,
-     `GOOGLE_PROJECT_ID` та OAuth-креди (`gcloud auth application-default login`).
-  2. REST без MCP (його використовує cron): `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_CLIENT_ID`,
-     `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_REFRESH_TOKEN`, опційно `GOOGLE_ADS_LOGIN_CUSTOMER_ID`,
-     плюс `google_customer_id` у конфігу клієнта.
-  Без кредів інгест Google повертає порожньо з попередженням, а звіт будується лише по Meta.
+- **`google-ads`** — офіційний [googleads/google-ads-mcp](https://github.com/googleads/google-ads-mcp),
+  лише на читання (`config/google_ads_mcp_tools.yaml`). Як підключити — див. нижче.
+
+**Meta Ads** підключається як конектор claude.ai (Settings → Connectors). Claude Code бачить його
+автоматично, тож у `.mcp.json` його немає. Дані з нього зберігаються в `raw/meta/<account>.json`
+(`source: meta_mcp`). Для cron без людини використовуйте `source: meta_api` + `META_ACCESS_TOKEN`
+(Graph API v21.0).
+
+### Google Ads MCP
+
+Сервер запускається локально (stdio) з Application Default Credentials. Окремий OAuth-клієнт
+у конфігу MCP не потрібен.
+
+1. **Google Cloud project**: увімкнути
+   [Google Ads API](https://console.cloud.google.com/apis/library/googleads.googleapis.com) і створити
+   OAuth client типу *Desktop app* (APIs & Services → Credentials). Завантажити JSON клієнта.
+2. **Вхід** з доступом до Google Ads (той Google-акаунт, що бачить кабінети або MCC):
+   ```bash
+   gcloud auth application-default login \
+     --scopes=https://www.googleapis.com/auth/adwords,https://www.googleapis.com/auth/cloud-platform \
+     --client-id-file=/шлях/до/client_secret.json
+   ```
+   Команда виведе `Credentials saved to file: [...]` — цей шлях знадобиться далі.
+3. **pipx** (Python 3.11+): `pipx --version`; якщо немає — `python -m pip install --user pipx`.
+4. **Змінні** перед запуском `claude` у корені репозиторію:
+   ```bash
+   export GOOGLE_APPLICATION_CREDENTIALS=~/.config/gcloud/application_default_credentials.json
+   export GOOGLE_CLOUD_PROJECT=<id проєкту>
+   export GOOGLE_ADS_LOGIN_CUSTOMER_ID=<id MCC без дефісів>   # якщо кабінети під менеджерським акаунтом
+   export GOOGLE_ADS_DEVELOPER_TOKEN=<токен>                  # опційно, якщо є
+   ```
+5. **Перевірка**: `claude` → `/mcp` → `google-ads` має бути *connected*. Потім спитати
+   «які Google Ads акаунти мені доступні?» (`customers_list_accessible_customers`).
+6. **Підключення до звіту**: у `config/clients.real.yaml` клієнту додати
+   `google_customer_id: "123-456-7890"` і `google_source: mcp`. Команда `/daily-report` сама зробить
+   `search_search` і збереже `raw/google/<customer_id>.json`. Для великих відповідей є
+   `python scripts/extract_mcp_dump.py <транскрипт.jsonl>`, який витягує дампи і Meta, і Google.
+
+Для спільного або віддаленого доступу сервер можна розгорнути на Cloud Run у режимі Streamable HTTP
+з OAuth-проксі (`GOOGLE_ADS_MCP_OAUTH_CLIENT_ID/SECRET`, див. README сервера). Потім його URL
+додається в claude.ai як custom connector. Офіційного конектора Google Ads у каталозі claude.ai немає.
+Сторонні (Supermetrics, Windsor.ai, Adspirer) працюють, але дані йдуть через їхні сервери.
+
+**Без MCP (cron, GitHub Actions)**: `google_source: api` + `GOOGLE_ADS_DEVELOPER_TOKEN`,
+`GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_REFRESH_TOKEN`, опційно
+`GOOGLE_ADS_LOGIN_CUSTOMER_ID` (REST v26). Без даних інгест Google повертає порожньо з
+попередженням, а звіт будується лише по Meta.
+
 - **CRM** — KeyCRM (`crm: {type: keycrm}`, `KEYCRM_API_KEY`) або CSV-вивантаження. Без CRM
   (`kpi.data: platform`) конверсії/CPA/ROAS беруться з платформ, і звіт прямо про це пише.
 
