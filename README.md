@@ -186,6 +186,12 @@ function doPost(e) {
 }
 ```
 
+## Дашборд
+
+`python scripts/export_dashboard.py --config <конфіг> --date <дата> --out <тека> [--checks checks.json]` —
+файли JSON (KPI, кампанії, флаги, канали WoW, pacing, інсайти, журнал запусків, стан підсистем) для
+дашборда-артефакту claude.ai. Числа ті самі, що у звітах: рахує той самий пайплайн.
+
 ## Розклад (GitHub Actions)
 
 `daily.yml` запускається о `0 6,7 * * *` UTC, `weekly.yml` — о `30 6,7 * * 1` UTC. Крок guard пропускає
