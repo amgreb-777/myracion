@@ -139,6 +139,17 @@ gcloud auth application-default login --scopes https://www.googleapis.com/auth/a
 export GOOGLE_CLOUD_PROJECT=<id проєкту>   # потім `claude` у корені репозиторію → /mcp → analytics-mcp
 ```
 
+Перед першим запуском:
+
+- у Google Cloud проєкті увімкнути обидва API: `gcloud services enable analyticsadmin.googleapis.com
+  analyticsdata.googleapis.com --project=<id проєкту>`;
+- у GA4 (Admin → Account access management) дати Google-акаунту, з яким робили вхід, роль щонайменше
+  *Viewer* на акаунт або property;
+- `ga4_property_id` це ID property, а не акаунта GA. Список property покаже `get_account_summaries`;
+- якщо цим самим ADC користується й Google Ads MCP, перелічіть усі scope в одному вході
+  (`analytics.readonly`, `adwords`, `cloud-platform`): повторний вхід перезаписує файл кредів;
+- інструменти запису вимкнені, поки не додано `--allow-write` і scope `analytics.edit`; вмикати не радимо.
+
 **Альтернативи для Google Ads**: `google_source: mcp` (офіційний
 [googleads/google-ads-mcp](https://github.com/googleads/google-ads-mcp), дамп `raw/google/<customer_id>.json`)
 або `google_source: api` (REST v26, `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_CLIENT_ID`,
