@@ -175,7 +175,7 @@ def weekly(df: pd.DataFrame, att: pd.DataFrame, end: dt.date, client: dict, rule
                                                         "data": client["kpi"].get("data", "crm"),
                                                         "conv_label": conv_label(client)},
         "targets": client.get("targets", {}), "total": total, "channels": channels,
-        "top3": camps[:3], "bottom3": camps[-3:][::-1] if len(camps) > 3 else [],
+        "top3": camps[:3], "bottom3": camps[3:][-3:][::-1],  # антитоп — лише з тих, що не в топі
         "flags_week": day_flags, "flag_counts": counts,
         "feedback": read_feedback(client["id"], start, end), "pacing": _clean(pac), "budget_plan": plan,
     }

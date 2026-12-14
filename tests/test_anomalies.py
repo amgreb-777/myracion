@@ -66,3 +66,15 @@ def test_skeleton_helpers(rules):
     df = pd.DataFrame({"cpa": [10.0, 11, 9, 10, 10.5, 9.5, 10, 10.2, 9.8, 30]})
     out = zscore_flags(df, "cpa", rules["zscore"])
     assert out["cpa_sev"].iloc[-1] == "crit"
+
+
+def test_weekly_top_and_bottom_do_not_overlap(prepared, clients, rules):
+    from src import report
+    for cid, (df, att, _, _) in prepared.items():
+        for keep in (4, 5, 6, None):  # мало кампаній — антитоп не повторює топ
+            ids = sorted(df["campaign_id"].unique())[:keep]
+            rep = report.weekly(df[df["campaign_id"].isin(ids)], att, DATE, clients[cid], rules)
+            top = {(c["platform"], c["campaign"]) for c in rep["top3"]}
+            bottom = {(c["platform"], c["campaign"]) for c in rep["bottom3"]}
+            assert not top & bottom, (cid, keep)
+            assert len(rep["bottom3"]) <= 3
