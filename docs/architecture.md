@@ -80,7 +80,7 @@ payload для Claude потрапляють тільки агрегати.
 | **Meta Ads MCP** | конектор claude.ai | кампанії й метрики по днях (`ads_get_ad_entities`, `ads_get_ad_accounts`) | OAuth Meta у claude.ai | Claude Code у `/daily-report` |
 | **Meta Graph API v21** | REST | те саме без людини (`/insights`, level=campaign, time_increment=1) | `META_ACCESS_TOKEN` (system user) | `src/ingest/meta.py` у cron |
 | **GA4 MCP** (`analytics-mcp`, Google) | MCP: локально stdio або Cloud Run як конектор | `run_report`: витрати Google Ads і конверсії за UTM | Google OAuth, scope `analytics.readonly` | Claude Code у `/daily-report` |
-| **GA4 Data API v1beta** | REST `runReport` | те саме, що GA4 MCP, але без Claude: для cron; пагінація, вартість і конверсії окремими запитами | сервісний акаунт (`GA4_SERVICE_ACCOUNT_JSON`, Viewer у GA4) або ADC | `src/ingest/ga4.py` у cron |
+| **GA4 Data API v1beta** | REST `runReport` | те саме, що GA4 MCP, але без Claude: для cron; пагінація, вартість і конверсії окремими запитами | сервісний акаунт (Viewer у GA4): JSON-ключ `GA4_SERVICE_ACCOUNT_JSON` або без ключа через Workload Identity Federation з GitHub Actions | `src/ingest/ga4.py` у cron |
 | **Google Ads API v26** | REST `searchStream` | альтернатива GA4 для витрат Google | developer token + OAuth refresh token | `src/ingest/google_ads.py` |
 | **Google Ads MCP** | MCP | ще одна альтернатива (дамп `raw/google/*.json`) | OAuth | Claude Code |
 | **KeyCRM API** | REST | замовлення й ліди з UTM | `KEYCRM_API_KEY` | `src/ingest/crm.py` |
@@ -211,7 +211,8 @@ python -m src.run --config config/clients.real.yaml --all-clients     # реал
 ## 6. Відомі обмеження і наступні кроки
 
 - **GA4 у cron** читається напряму через Data API. Потрібно один раз створити сервісний акаунт, дати
-  йому роль Viewer у GA4 і покласти ключ у секрет `GA4_SERVICE_ACCOUNT_JSON` (кроки — у README).
+  йому роль Viewer у GA4 і дати GitHub Actions доступ: ключ у секреті `GA4_SERVICE_ACCOUNT_JSON` або
+  Workload Identity Federation без ключа (змінні `GCP_WIF_PROVIDER`, `GCP_SERVICE_ACCOUNT`; кроки — у README).
   Перевірено на імітованих відповідях API; на реальному property — після появи ключа.
 - **Meta у cron** потребує `META_ACCESS_TOKEN` system user і `source: meta_api`. MCP-конектор
   працює лише всередині сесії Claude.

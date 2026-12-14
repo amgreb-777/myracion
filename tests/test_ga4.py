@@ -171,3 +171,34 @@ def test_source_selection(monkeypatch):
     assert ga4.source(None) == "mcp" and ga4.source("api") == "api"
     monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", "/x.json")
     assert ga4.source(None) == "api" and ga4.source("mcp") == "mcp"
+
+
+def test_token_from_workload_identity_file(tmp_path, monkeypatch):
+    """Файл, який кладе google-github-actions/auth (external_account + імперсонація сервісного акаунта)."""
+    import google.auth.identity_pool as ip
+    cfg = {
+        "type": "external_account",
+        "audience": "//iam.googleapis.com/projects/1/locations/global/workloadIdentityPools/github/providers/repo",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "token_url": "https://sts.googleapis.com/v1/token",
+        "service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/"
+                                             "ga4-reader@p.iam.gserviceaccount.com:generateAccessToken",
+        "credential_source": {"url": "https://example.invalid/token?audience=x",
+                              "headers": {"Authorization": "Bearer gh"},
+                              "format": {"type": "json", "subject_token_field_name": "value"}},
+    }
+    path = tmp_path / "gha-creds-test.json"
+    path.write_text(json.dumps(cfg))
+    monkeypatch.delenv("GA4_SERVICE_ACCOUNT_JSON", raising=False)
+    monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", str(path))
+    seen = {}
+
+    def refresh(self, request):
+        seen.update(cls=type(self), scopes=self._scopes, imp=self.service_account_email)
+        self.token = "wif-token"
+
+    monkeypatch.setattr(ip.Credentials, "refresh", refresh)
+    assert ga4.source(None) == "api"
+    assert ga4._token() == "wif-token"
+    assert seen["cls"] is ip.Credentials and seen["scopes"] == [ga4.SCOPE]
+    assert seen["imp"] == "ga4-reader@p.iam.gserviceaccount.com"

@@ -13,6 +13,8 @@ concurrency: { group: daily-pulse-weekly, cancel-in-progress: false }
 jobs:
   report:
     runs-on: ubuntu-latest
+    # id-token: write — для Workload Identity Federation (вхід у Google Cloud без JSON-ключа)
+    permissions: { contents: read, id-token: write }
     timeout-minutes: 20
     steps:
       - name: guard — лише о 09:xx за Києвом
@@ -27,6 +29,16 @@ jobs:
         with: { python-version: "3.12", cache: pip }
       - if: env.SKIP != '1'
         run: pip install -r requirements.txt
+      # GA4 Data API без ключа: Workload Identity Federation. Крок працює, лише якщо задані змінні
+      # репозиторію GCP_WIF_PROVIDER і GCP_SERVICE_ACCOUNT (Settings → Secrets and variables → Variables).
+      # Він кладе файл облікових даних і задає GOOGLE_APPLICATION_CREDENTIALS, який читає src/ingest/ga4.py.
+      # Альтернатива — секрет GA4_SERVICE_ACCOUNT_JSON (JSON-ключ); він має пріоритет, якщо задані обидва.
+      - name: google auth (Workload Identity Federation)
+        if: env.SKIP != '1' && vars.GCP_WIF_PROVIDER != '' && vars.GCP_SERVICE_ACCOUNT != ''
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
       - name: config
         if: env.SKIP != '1'
         env: { CLIENTS_REAL_YAML: "${{ secrets.CLIENTS_REAL_YAML }}" }

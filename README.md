@@ -136,16 +136,51 @@ kpi: { basis: orders, data: platform }   # → data: crm, коли переко�
 
 **GA4 Data API напряму (для cron, без Claude і MCP).** `src/ingest/ga4.py` робить ті самі звіти через
 `runReport` (`ga4_source: api`, або авто, якщо задані облікові дані) і кешує відповіді в ті самі `raw/ga4/*.json`.
-Якщо API недоступний, а дамп є, береться дамп. Налаштування один раз:
+Якщо API недоступний, а дамп є, береться дамп. Доступ для cron — один з двох варіантів.
+
+**Варіант А: JSON-ключ сервісного акаунта** (простіше).
 
 1. Google Cloud Console → APIs & Services → увімкнути **Google Analytics Data API**.
 2. IAM → Service Accounts → створити акаунт без ролей → Keys → Add key → JSON.
 3. GA4 → Admin → Property access management → додати email сервісного акаунта з роллю **Viewer**.
-4. Вміст JSON-ключа — у секрет GitHub `GA4_SERVICE_ACCOUNT_JSON` (локально — змінна з тим самим іменем
-   або ADC: `gcloud auth application-default login --scopes https://www.googleapis.com/auth/analytics.readonly,https://www.googleapis.com/auth/cloud-platform`).
+4. Вміст JSON-ключа — у секрет GitHub `GA4_SERVICE_ACCOUNT_JSON`.
 
-Якщо в організації заборонені ключі сервісних акаунтів, у workflow можна використати Workload Identity
-Federation (`google-github-actions/auth`): він задає `GOOGLE_APPLICATION_CREDENTIALS`, і інгест підхопить ADC.
+**Варіант Б: Workload Identity Federation** (без ключа; потрібен, якщо в організації заборонено
+створювати ключі, `iam.disableServiceAccountKeyCreation`). GitHub Actions отримує короткий OIDC-токен,
+Google обмінює його на токен сервісного акаунта, і жоден секрет ніде не лежить. У `daily.yml` і
+`weekly.yml` вже є крок `google-github-actions/auth`. Він вмикається, коли задані змінні репозиторію
+`GCP_WIF_PROVIDER` і `GCP_SERVICE_ACCOUNT`. Налаштування (Cloud Shell, замініть `PROJECT_ID` і `OWNER/REPO`):
+
+```bash
+PROJECT_ID=my-project
+REPO=OWNER/REPO
+PROJECT_NUMBER=$(gcloud projects describe $PROJECT_ID --format='value(projectNumber)')
+gcloud services enable analyticsdata.googleapis.com iamcredentials.googleapis.com sts.googleapis.com --project=$PROJECT_ID
+gcloud iam service-accounts create ga4-reader --project=$PROJECT_ID --display-name="Daily Pulse GA4 reader"
+gcloud iam workload-identity-pools create github --project=$PROJECT_ID --location=global --display-name="GitHub Actions"
+gcloud iam workload-identity-pools providers create-oidc daily-pulse --project=$PROJECT_ID --location=global \
+  --workload-identity-pool=github --display-name="Daily Pulse repo" \
+  --issuer-uri=https://token.actions.githubusercontent.com \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository" \
+  --attribute-condition="assertion.repository=='$REPO'"
+gcloud iam service-accounts add-iam-policy-binding ga4-reader@$PROJECT_ID.iam.gserviceaccount.com --project=$PROJECT_ID \
+  --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository/$REPO"
+echo "GCP_WIF_PROVIDER=projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/providers/daily-pulse"
+echo "GCP_SERVICE_ACCOUNT=ga4-reader@$PROJECT_ID.iam.gserviceaccount.com"
+```
+
+Далі:
+
+1. GA4 → Admin → Property access management → додати `ga4-reader@PROJECT_ID.iam.gserviceaccount.com` з роллю **Viewer**.
+2. GitHub → Settings → Secrets and variables → Actions → **Variables** → додати два значення, які
+   вивела остання команда: `GCP_WIF_PROVIDER` і `GCP_SERVICE_ACCOUNT`. Це не секрети, тому змінні.
+3. Actions → Daily Pulse — daily → Run workflow. У лозі кроку run має бути `[ga4] API ads: … рядків`.
+
+`attribute-condition` пускає лише workflow з вашого репозиторію; форк чи інший репозиторій токен не
+отримає. Якщо задані обидва варіанти, береться JSON-ключ.
+
+Локально без ключа: `gcloud auth application-default login --scopes https://www.googleapis.com/auth/analytics.readonly,https://www.googleapis.com/auth/cloud-platform`.
 
 **GA4 як конектор claude.ai** (для хмарних сесій і щоденного cron): розгорнути `analytics-mcp` на
 Cloud Run з Google OAuth і додати як custom connector — покроково в [docs/ga4-mcp-cloud-run.md](docs/ga4-mcp-cloud-run.md).
@@ -212,7 +247,8 @@ function doPost(e) {
 `daily.yml` запускається о `0 6,7 * * *` UTC, `weekly.yml` — о `30 6,7 * * 1` UTC. Крок guard пропускає
 той запуск, де за Києвом не 09:xx, тож час правильний і взимку, і влітку. Без секрету `CLIENTS_REAL_YAML`
 workflow працює на синтетиці. Секрети: `ANTHROPIC_API_KEY`, `TG_BOT_TOKEN`, `TG_CHAT_*`, `SHEET_ID`,
-`SHEETS_WEBHOOK_URL`, `META_ACCESS_TOKEN`, `GA4_SERVICE_ACCOUNT_JSON`, `GOOGLE_ADS_*`, `KEYCRM_API_KEY`, `CLIENTS_REAL_YAML`. Звіти
+`SHEETS_WEBHOOK_URL`, `META_ACCESS_TOKEN`, `GA4_SERVICE_ACCOUNT_JSON`, `GOOGLE_ADS_*`, `KEYCRM_API_KEY`, `CLIENTS_REAL_YAML`.
+Змінні (не секрети) для GA4 без ключа: `GCP_WIF_PROVIDER`, `GCP_SERVICE_ACCOUNT`. Звіти
 зберігаються як artifact на 30 днів.
 
 ## Інструментація
