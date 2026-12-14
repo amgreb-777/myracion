@@ -24,6 +24,7 @@ from src import report, render
 from src.anomalies import complete_days
 from src.config import ROOT, load_clients, load_rules
 from src.deliver import send_report
+from src.ingest import ga4
 from src.insights import build_insights, load_insights_file
 from src.metrics import add_metrics
 from src.normalize import build_fact
@@ -56,6 +57,7 @@ def run_client(client: dict, rules: dict, date: dt.date, mode: str, use_llm: boo
     try:
         # бейзлайн: 28 днів + вікна правил; Meta дозаписує конверсії до 7 днів — тягнемо з запасом
         since = date - dt.timedelta(days=45 if mode == "daily" else 50)
+        ga4.SYNTHETIC.clear()
         fact, att = build_fact(client, since, date)
         rec["rows_ingested"] = len(fact)
         log(f"{client['id']}: ingest + join — {len(fact)} рядків fact_daily, "
@@ -64,6 +66,10 @@ def run_client(client: dict, rules: dict, date: dt.date, mode: str, use_llm: boo
             raise RuntimeError("немає даних за період")
         df = add_metrics(complete_days(fact), client)
         rep = report.daily(df, att, date, client, rules) if mode == "daily" else report.weekly(df, att, date, client, rules)
+        if ga4.SYNTHETIC:
+            rep["data_notes"] = ["Дані GA4 (Google Ads і конверсії за UTM) — СИНТЕТИЧНІ, згенеровані для перевірки "
+                                 "пайплайна; реальний GA4 ще не підключений. Цифри Google і UTM не використовувати "
+                                 "для рішень."]
         sev = [f["severity"] for f in (rep["flags"] if mode == "daily" else rep["flags_week"])]
         rec.update(flags_crit=sev.count("crit"), flags_warn=sev.count("warn"), flags_info=sev.count("info"))
         log(f"{client['id']}: флаги — crit {rec['flags_crit']}, warn {rec['flags_warn']}, info {rec['flags_info']}")

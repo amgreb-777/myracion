@@ -47,9 +47,13 @@ def _insights_md(ins) -> list[str]:
     return out
 
 
+def _notes_md(rep: dict) -> list[str]:
+    return [l for note in rep.get("data_notes") or [] for l in (f"> ⚠️ **{note}**", "")]
+
+
 def daily_md(rep: dict, ins=None, llm_note: str = "") -> str:
     cur = rep["currency"]
-    lines = [f"# {rep['client']} · {_date_ua(rep['date'])} · {cur}", ""]
+    lines = [f"# {rep['client']} · {_date_ua(rep['date'])} · {cur}", ""] + _notes_md(rep)
     if rep["kpi"]["data"] != "crm":
         lines += ["> CRM не підключена: конверсії, CPA і ROAS — за даними рекламних платформ.", ""]
     lines += ["| Метрика | Вчора | Середнє 7д | Δ |", "|---|---:|---:|---:|"]
@@ -79,7 +83,7 @@ def daily_md(rep: dict, ins=None, llm_note: str = "") -> str:
 
 def weekly_md(rep: dict, ins=None, llm_note: str = "") -> str:
     t = rep["total"]
-    lines = [f"# {rep['client']} · тиждень {rep['period']} · {rep['currency']}", ""]
+    lines = [f"# {rep['client']} · тиждень {rep['period']} · {rep['currency']}", ""] + _notes_md(rep)
     if rep["kpi"]["data"] != "crm":
         lines += ["> CRM не підключена: конверсії, CPA і ROAS — за даними рекламних платформ.", ""]
     lines += [f"Разом: витрати {n(t['spend'])} ({dp(t['spend_wow'])} тиждень до тижня), "
@@ -185,7 +189,7 @@ def telegram_text(rep: dict, ins=None) -> str:
                 f"Витрати {n(k['spend']['yesterday'])} ({dp(k['spend']['delta'])}), "
                 f"CPA {n(k['cpa']['yesterday'])} ({dp(k['cpa']['delta'])}), "
                 f"ROAS {n(k['roas']['yesterday'])} ({dp(k['roas']['delta'])})")
-    parts = [head]
+    parts = [head] + [f"⚠️ <b>{html.escape(note)}</b>" for note in rep.get("data_notes") or []]
     if rep["mode"] == "daily":
         parts.append(f"\n<b>Флаги ({len(rep['flags'])}):</b>" if rep["flags"] else "\nБез аномалій.")
     if ins is not None:

@@ -38,6 +38,10 @@ PAID_GROUPS = {"paid search", "paid social", "paid shopping", "paid video", "pai
 PAID_MEDIUMS = {"cpc", "ppc", "cpm", "paid", "paidsocial", "paid_social", "paid-social", "cpa", "display", "social_paid"}
 NOT_SET = {"(not set)", "(none)", "(direct)", "(organic)", "(referral)", "(not provided)", ""}
 
+# property, для яких підхоплено синтетичний дамп (scripts/synthetic_ga4_dump.py) — run.py
+# виводить про це попередження у звіті. Скидається на початку кожного клієнта.
+SYNTHETIC: set[str] = set()
+
 
 def _responses(path) -> list[dict]:
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -77,7 +81,11 @@ def load_dump(property_id: str, kind: str) -> pd.DataFrame:
     if not path.exists():
         print(f"[ga4] немає {path.relative_to(ROOT)} — спершу збережіть run_report з GA4 MCP", file=sys.stderr)
         return pd.DataFrame()
-    frames = [f for f in (_frame(r) for r in _responses(path)) if not f.empty]
+    responses = _responses(path)
+    if any(isinstance(r, dict) and r.get("_synthetic") for r in responses):
+        SYNTHETIC.add(str(property_id).replace("properties/", ""))
+        print(f"[ga4] {path.relative_to(ROOT)} — СИНТЕТИЧНІ дані, не реальний GA4", file=sys.stderr)
+    frames = [f for f in (_frame(r) for r in responses) if not f.empty]
     if not frames:
         return pd.DataFrame()
     # кілька звітів (пагінація або розбиття метрик): однакові виміри → concat, різні метрики → merge

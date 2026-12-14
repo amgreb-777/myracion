@@ -135,6 +135,10 @@ kpi: { basis: orders, data: platform }   # → data: crm, коли переко�
 **GA4 як конектор claude.ai** (для хмарних сесій і щоденного cron): розгорнути `analytics-mcp` на
 Cloud Run з Google OAuth і додати як custom connector — покроково в [docs/ga4-mcp-cloud-run.md](docs/ga4-mcp-cloud-run.md).
 
+**Поки GA4 не підключений** — синтетичні дампи, щоб прогнати пайплайн (звіт отримує помітне попередження):
+`python scripts/synthetic_ga4_dump.py --property <id> --since <дата> --until <дата> --meta-account act_<id>`
+(`--scenario utm_break` — імітація зламу UTM в останні 2 дні).
+
 **Локальний GA4 MCP**, якщо немає конектора claude.ai:
 
 ```bash

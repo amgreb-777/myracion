@@ -60,3 +60,19 @@ def test_utm_events_paid_only_and_weighted_join(tmp_path, monkeypatch):
     assert fact.iloc[0]["crm_orders"] == 12 and fact.iloc[0]["crm_revenue"] == 480.0
     a = att.iloc[0]
     assert a["paid_orders"] == 15 and abs(a["unattr_orders"] - 3 / 15) < 1e-9
+
+
+def test_synthetic_dump_is_flagged(tmp_path, monkeypatch):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("synth", ga4.ROOT / "scripts" / "synthetic_ga4_dump.py")
+    synth = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(synth)
+    synth.main(["--property", "123456789", "--since", "2026-12-01", "--until", "2026-12-13",
+                "--out", str(tmp_path / "raw" / "ga4")])
+    monkeypatch.setattr(ga4, "ROOT", tmp_path)
+    ga4.SYNTHETIC.clear()
+    ads = ga4.google_ads("123456789", "orders")
+    orders, _ = ga4.utm_events("123456789")
+    assert ga4.SYNTHETIC == {"123456789"}
+    assert ads["campaign_name"].nunique() == 3 and ads["spend"].gt(0).all()
+    assert set(orders.loc[orders["utm_source"] != "", "utm_source"]) == {"google"}  # органіка/direct — не платні
