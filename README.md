@@ -132,6 +132,9 @@ kpi: { basis: orders, data: platform }   # → data: crm, коли переко�
 `/daily-report` сам викликає `run_report` і зберігає дампи. Великі відповіді можна витягти з
 транскрипту: `python scripts/extract_mcp_dump.py <транскрипт.jsonl>` (Meta, Google Ads і GA4).
 
+**GA4 як конектор claude.ai** (для хмарних сесій і щоденного cron): розгорнути `analytics-mcp` на
+Cloud Run з Google OAuth і додати як custom connector — покроково в [docs/ga4-mcp-cloud-run.md](docs/ga4-mcp-cloud-run.md).
+
 **Локальний GA4 MCP**, якщо немає конектора claude.ai:
 
 ```bash
