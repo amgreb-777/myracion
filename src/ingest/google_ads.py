@@ -3,8 +3,8 @@
   synthetic            — data/synthetic/google.csv
   google_source: mcp   — дамп Google Ads MCP (search_search) у raw/google/{customer_id}.json,
                          див. scripts/extract_mcp_dump.py і README «Google Ads MCP»
-  google_source: ga4   — Google Ads з GA4 (зв'язка GA4 ↔ Google Ads), дамп GA4 MCP run_report
-                         у raw/ga4/{ga4_property_id}_ads.json — див. src/ingest/ga4.py
+  google_source: ga4   — Google Ads з GA4 (зв'язка GA4 ↔ Google Ads): GA4 Data API або дамп GA4 MCP
+                         run_report у raw/ga4/{ga4_property_id}_ads.json — див. src/ingest/ga4.py
   google_source: api   — (за замовчуванням) Google Ads API REST searchStream. Потрібні змінні:
               GOOGLE_ADS_DEVELOPER_TOKEN, GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET,
               GOOGLE_ADS_REFRESH_TOKEN, (опц.) GOOGLE_ADS_LOGIN_CUSTOMER_ID (MCC).
@@ -116,7 +116,8 @@ def load(client: dict, since: dt.date, until: dt.date) -> pd.DataFrame:
         df = df[df["client"] == client["id"]].drop(columns=["client"])
     elif client.get("google_source") == "ga4" and client.get("ga4_property_id"):
         from src.ingest import ga4
-        df = ga4.google_ads(client["ga4_property_id"], (client.get("kpi") or {}).get("basis", "orders"))
+        df = ga4.google_ads(client["ga4_property_id"], (client.get("kpi") or {}).get("basis", "orders"),
+                            since, until, client.get("ga4_source"))
     elif not client.get("google_customer_id"):
         return pd.DataFrame(columns=COLS + ["platform"])
     elif client.get("google_source") == "mcp":

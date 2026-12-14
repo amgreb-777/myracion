@@ -6,6 +6,8 @@
 # google_source: ga4 — Google Ads з GA4 (зв'язка GA4 ↔ Google Ads), raw/ga4/{ga4_property_id}_ads.json;
 #                mcp — дамп Google Ads MCP, raw/google/{customer_id}.json;
 #                api — Google Ads REST (GOOGLE_ADS_* у змінних). Без даних Google пропускається з попередженням.
+# ga4_source: api — GA4 Data API напряму (GA4_SERVICE_ACCOUNT_JSON або ADC), для cron;
+#             mcp — дампи GA4 MCP з Claude Code. Не задано: api, якщо є облікові дані, інакше mcp.
 # kpi.data: platform — CPA/ROAS з конверсій платформи; crm — з CRM або GA4 (crm.type: ga4) за UTM.
 defaults:
   llm: { model: claude-opus-5-5, effort: medium, max_tokens: 16000 }
@@ -17,6 +19,7 @@ clients:
     meta_account_id: "act_<id>"
     ga4_property_id: "<GA4 property id>"
     google_source: ga4
+    # ga4_source: api                 # див. вище; за замовчуванням — авто
     google_customer_id: null          # потрібен лише для google_source: mcp | api
     crm: { type: ga4 }                # конверсії за UTM з GA4, поки немає CRM
     source: meta_mcp

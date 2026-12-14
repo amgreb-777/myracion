@@ -6,7 +6,8 @@ allowed-tools: Bash(python -m src.run:*), Read, Write
 Зроби щоденний звіт Daily Pulse. Аргументи: `$ARGUMENTS` (client_id, дата — за замовчуванням вчора; `--real` → `--config config/clients.real.yaml`).
 
 1. Якщо клієнт на `source: meta_mcp` — спершу онови `raw/meta/<account>.json`: виклич Meta Ads MCP `ads_get_ad_entities` (level=campaign, time_increment="1", останні 45 днів, поля spend, impressions, clicks, inline_link_clicks, frequency, actions, action_values) і збережи рядки у форматі, який читає `src/ingest/meta.py::load_mcp_dump`.
-   Якщо в клієнта є `ga4_property_id` — виклич GA4 MCP `run_report` (property_id = `ga4_property_id`,
+   Якщо в клієнта є `ga4_property_id` і задано `GA4_SERVICE_ACCOUNT_JSON` або `GOOGLE_APPLICATION_CREDENTIALS` —
+   GA4 пайплайн візьме сам через Data API, MCP не потрібен. Інакше виклич GA4 MCP `run_report` (property_id = `ga4_property_id`,
    date_ranges `[{"start_date": "<дата−45>", "end_date": "<дата>"}]`, limit 100000):
    - для `google_source: ga4` — dimensions `ga4.ADS_DIMS`, metrics `ga4.ADS_METRICS` (`src/ingest/ga4.py`);
      якщо GA4 відмовить через несумісність — два звіти: вартість (advertiserAd*) і конверсії окремо;

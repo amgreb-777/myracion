@@ -41,7 +41,7 @@ pip install -r requirements.txt && python -m src.run --all-clients --date 2026-1
 | Шлях | Що це |
 |---|---|
 | `src/run.py` | CLI: `--client/--all-clients`, `--date`, `--mode daily\|weekly`, `--no-llm`, `--no-deliver`, `--payload-out`, `--insights-file` |
-| `src/ingest/{meta,google_ads,ga4,crm}.py` | джерела даних: synthetic, Meta MCP-дамп, Meta Graph API, GA4 MCP-дамп, Google Ads MCP/REST, KeyCRM, CSV |
+| `src/ingest/{meta,google_ads,ga4,crm}.py` | джерела даних: synthetic, Meta MCP-дамп, Meta Graph API, GA4 Data API або MCP-дамп, Google Ads MCP/REST, KeyCRM, CSV |
 | `src/normalize.py` | `fact_daily` (дата × платформа × кампанія) + join CRM за `utm_source/utm_campaign`, корекція неатрибутованого |
 | `src/metrics.py` | CTR, CPC, CPM, CPA, ROAS, CR, pacing |
 | `src/anomalies.py` | правила детектора (див. нижче), групування сигналів у флаги |
@@ -134,6 +134,19 @@ kpi: { basis: orders, data: platform }   # → data: crm, коли переко�
 `/daily-report` сам викликає `run_report` і зберігає дампи. Великі відповіді можна витягти з
 транскрипту: `python scripts/extract_mcp_dump.py <транскрипт.jsonl>` (Meta, Google Ads і GA4).
 
+**GA4 Data API напряму (для cron, без Claude і MCP).** `src/ingest/ga4.py` робить ті самі звіти через
+`runReport` (`ga4_source: api`, або авто, якщо задані облікові дані) і кешує відповіді в ті самі `raw/ga4/*.json`.
+Якщо API недоступний, а дамп є, береться дамп. Налаштування один раз:
+
+1. Google Cloud Console → APIs & Services → увімкнути **Google Analytics Data API**.
+2. IAM → Service Accounts → створити акаунт без ролей → Keys → Add key → JSON.
+3. GA4 → Admin → Property access management → додати email сервісного акаунта з роллю **Viewer**.
+4. Вміст JSON-ключа — у секрет GitHub `GA4_SERVICE_ACCOUNT_JSON` (локально — змінна з тим самим іменем
+   або ADC: `gcloud auth application-default login --scopes https://www.googleapis.com/auth/analytics.readonly,https://www.googleapis.com/auth/cloud-platform`).
+
+Якщо в організації заборонені ключі сервісних акаунтів, у workflow можна використати Workload Identity
+Federation (`google-github-actions/auth`): він задає `GOOGLE_APPLICATION_CREDENTIALS`, і інгест підхопить ADC.
+
 **GA4 як конектор claude.ai** (для хмарних сесій і щоденного cron): розгорнути `analytics-mcp` на
 Cloud Run з Google OAuth і додати як custom connector — покроково в [docs/ga4-mcp-cloud-run.md](docs/ga4-mcp-cloud-run.md).
 
@@ -199,7 +212,7 @@ function doPost(e) {
 `daily.yml` запускається о `0 6,7 * * *` UTC, `weekly.yml` — о `30 6,7 * * 1` UTC. Крок guard пропускає
 той запуск, де за Києвом не 09:xx, тож час правильний і взимку, і влітку. Без секрету `CLIENTS_REAL_YAML`
 workflow працює на синтетиці. Секрети: `ANTHROPIC_API_KEY`, `TG_BOT_TOKEN`, `TG_CHAT_*`, `SHEET_ID`,
-`SHEETS_WEBHOOK_URL`, `META_ACCESS_TOKEN`, `GOOGLE_ADS_*`, `KEYCRM_API_KEY`, `CLIENTS_REAL_YAML`. Звіти
+`SHEETS_WEBHOOK_URL`, `META_ACCESS_TOKEN`, `GA4_SERVICE_ACCOUNT_JSON`, `GOOGLE_ADS_*`, `KEYCRM_API_KEY`, `CLIENTS_REAL_YAML`. Звіти
 зберігаються як artifact на 30 днів.
 
 ## Інструментація

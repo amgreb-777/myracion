@@ -37,9 +37,9 @@ Daily Pulse — агент щоденної аналітики реклами. �
 | Що | Звідки | Гранулярність | Поля | Як потрапляє в систему |
 |---|---|---|---|---|
 | Витрати Meta | Meta Ads (Facebook/Instagram) | день × кампанія | spend, impressions, clicks, inline_link_clicks, reach, frequency, actions, action_values, status, daily_budget | MCP-конектор → дамп `raw/meta/<account>.json`, або Graph API напряму |
-| Витрати Google | Google Ads через зв'язку з GA4 | день × кампанія | advertiserAdCost, advertiserAdImpressions, advertiserAdClicks, ecommercePurchases, keyEvents, purchaseRevenue | GA4 MCP `run_report` → `raw/ga4/<property>_ads.json` |
+| Витрати Google | Google Ads через зв'язку з GA4 | день × кампанія | advertiserAdCost, advertiserAdImpressions, advertiserAdClicks, ecommercePurchases, keyEvents, purchaseRevenue | GA4 Data API `runReport` (cron) або GA4 MCP (Claude Code) → `raw/ga4/<property>_ads.json` |
 | Конверсії (варіант 1) | CRM: KeyCRM API або CSV-вивантаження | замовлення / лід | created_at, status, total, utm_source, utm_medium, utm_campaign | KeyCRM REST або файл |
-| Конверсії (варіант 2) | GA4 як «CRM» | день × source/medium/campaign | sessionSource, sessionMedium, sessionCampaignName, sessionDefaultChannelGroup, покупки, дохід | GA4 MCP `run_report` → `raw/ga4/<property>_utm.json` |
+| Конверсії (варіант 2) | GA4 як «CRM» | день × source/medium/campaign | sessionSource, sessionMedium, sessionCampaignName, sessionDefaultChannelGroup, покупки, дохід | GA4 Data API або GA4 MCP → `raw/ga4/<property>_utm.json` |
 | Налаштування клієнта | `config/clients*.yaml` | клієнт | акаунти, валюта, KPI (замовлення або ліди), цілі CPA/ROAS, місячний бюджет, канали доставки | файл у репозиторії; реальний — у `.gitignore` або секреті CI |
 | Пороги | `config/rules.yaml` | — | пороги 9 правил | файл у репозиторії, змінюється через PR |
 | Фідбек | Telegram-кнопки | флаг | run_id, правило, відповідь, хто, коли | `feedback.csv` |
@@ -80,6 +80,7 @@ payload для Claude потрапляють тільки агрегати.
 | **Meta Ads MCP** | конектор claude.ai | кампанії й метрики по днях (`ads_get_ad_entities`, `ads_get_ad_accounts`) | OAuth Meta у claude.ai | Claude Code у `/daily-report` |
 | **Meta Graph API v21** | REST | те саме без людини (`/insights`, level=campaign, time_increment=1) | `META_ACCESS_TOKEN` (system user) | `src/ingest/meta.py` у cron |
 | **GA4 MCP** (`analytics-mcp`, Google) | MCP: локально stdio або Cloud Run як конектор | `run_report`: витрати Google Ads і конверсії за UTM | Google OAuth, scope `analytics.readonly` | Claude Code у `/daily-report` |
+| **GA4 Data API v1beta** | REST `runReport` | те саме, що GA4 MCP, але без Claude: для cron; пагінація, вартість і конверсії окремими запитами | сервісний акаунт (`GA4_SERVICE_ACCOUNT_JSON`, Viewer у GA4) або ADC | `src/ingest/ga4.py` у cron |
 | **Google Ads API v26** | REST `searchStream` | альтернатива GA4 для витрат Google | developer token + OAuth refresh token | `src/ingest/google_ads.py` |
 | **Google Ads MCP** | MCP | ще одна альтернатива (дамп `raw/google/*.json`) | OAuth | Claude Code |
 | **KeyCRM API** | REST | замовлення й ліди з UTM | `KEYCRM_API_KEY` | `src/ingest/crm.py` |
@@ -99,7 +100,7 @@ payload для Claude потрапляють тільки агрегати.
 
 1. **Ingest** (`src/ingest/*`). Кожне джерело повертає DataFrame в одному форматі. Вибір джерела
    задає конфіг клієнта: `source` (synthetic, meta_mcp, meta_api), `google_source` (ga4, mcp, api),
-   `crm.type` (keycrm, csv, ga4). Якщо джерела немає, інгест повертає порожню таблицю з
+   `crm.type` (keycrm, csv, ga4), `ga4_source` (api, mcp; за замовчуванням api, якщо є облікові дані). Якщо джерела немає, інгест повертає порожню таблицю з
    попередженням, і звіт будується з того, що є. Синтетичні дампи GA4 позначені `_synthetic`, і
    звіт показує банер ⚠️.
 2. **Normalize** (`normalize.build_fact`). Конверсії прив'язуються до кампаній: `utm_source` →
@@ -209,10 +210,9 @@ python -m src.run --config config/clients.real.yaml --all-clients     # реал
 
 ## 6. Відомі обмеження і наступні кроки
 
-- **GA4 у cron.** GA4 зараз читається лише з дампів MCP, а в GitHub Actions їх немає. Варіанти:
-  додати прямий інгест через GA4 Data API (сервісний акаунт, `runReport`, ті самі поля) або
-  запускати щоденний звіт як сесію Claude за розкладом, де доступні MCP-конектори. Перший варіант
-  простіший і дешевший.
+- **GA4 у cron** читається напряму через Data API. Потрібно один раз створити сервісний акаунт, дати
+  йому роль Viewer у GA4 і покласти ключ у секрет `GA4_SERVICE_ACCOUNT_JSON` (кроки — у README).
+  Перевірено на імітованих відповідях API; на реальному property — після появи ключа.
 - **Meta у cron** потребує `META_ACCESS_TOKEN` system user і `source: meta_api`. MCP-конектор
   працює лише всередині сесії Claude.
 - **Бот** потребує постійного хоста.

@@ -14,11 +14,23 @@
       dimensions: date, sessionSource, sessionMedium, sessionCampaignName, sessionDefaultChannelGroup
       metrics:    keyEvents, ecommercePurchases, purchaseRevenue
 
+Звідки брати звіти — поле `ga4_source` клієнта:
+
+  api  — напряму GA4 Data API (runReport), без Claude і MCP: для cron. Облікові дані —
+         GA4_SERVICE_ACCOUNT_JSON (вміст JSON-ключа сервісного акаунта) або Application Default
+         Credentials (GOOGLE_APPLICATION_CREDENTIALS / `gcloud auth application-default login`).
+         Сервісний акаунт треба додати в GA4: Admin → Property access management → Viewer.
+         Відповіді кешуються в ті самі raw/ga4/*.json, тож формат однаковий з MCP-дампами.
+  mcp  — дампи GA4 MCP, які зберігає /daily-report у Claude Code.
+  (не задано) — api, якщо задані облікові дані; інакше mcp. Якщо API падає, а дамп є — береться дамп.
+
 Тільки агреговані дані: GA4 не віддає персональних даних користувачів.
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
+import os
 import sys
 
 import numpy as np
@@ -85,6 +97,10 @@ def load_dump(property_id: str, kind: str) -> pd.DataFrame:
     if any(isinstance(r, dict) and r.get("_synthetic") for r in responses):
         SYNTHETIC.add(str(property_id).replace("properties/", ""))
         print(f"[ga4] {path.relative_to(ROOT)} — СИНТЕТИЧНІ дані, не реальний GA4", file=sys.stderr)
+    return _combine(responses)
+
+
+def _combine(responses: list[dict]) -> pd.DataFrame:
     frames = [f for f in (_frame(r) for r in responses) if not f.empty]
     if not frames:
         return pd.DataFrame()
@@ -101,10 +117,103 @@ def load_dump(property_id: str, kind: str) -> pd.DataFrame:
     return df.groupby(dims, as_index=False, dropna=False).sum(numeric_only=True)
 
 
-def google_ads(property_id: str, basis: str = "orders") -> pd.DataFrame:
+# ---------- GA4 Data API ----------
+API_URL = "https://analyticsdata.googleapis.com/v1beta/properties/{prop}:runReport"
+SCOPE = "https://www.googleapis.com/auth/analytics.readonly"
+PAGE = 100_000
+# Звіти, які робимо через API. Вартість (advertiserAd*) і конверсії — окремими запитами:
+# GA4 може відмовити змішувати їх в одному звіті, а _combine зливає рядки за спільними вимірами.
+API_REPORTS = {
+    "ads": [(ADS_DIMS, ["advertiserAdCost", "advertiserAdImpressions", "advertiserAdClicks"]),
+            (ADS_DIMS, ["keyEvents", "ecommercePurchases", "purchaseRevenue"])],
+    "utm": [(UTM_DIMS, UTM_METRICS)],
+}
+
+
+def _prop(property_id) -> str:
+    return str(property_id).replace("properties/", "")
+
+
+def has_api_credentials() -> bool:
+    return bool(os.environ.get("GA4_SERVICE_ACCOUNT_JSON") or os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"))
+
+
+def source(cfg: str | None) -> str:
+    if cfg in ("api", "mcp"):
+        return cfg
+    return "api" if has_api_credentials() else "mcp"
+
+
+def _token() -> str:
+    import google.auth
+    import google.auth.transport.requests
+    from google.oauth2 import service_account
+    info = os.environ.get("GA4_SERVICE_ACCOUNT_JSON")
+    if info:
+        creds = service_account.Credentials.from_service_account_info(json.loads(info), scopes=[SCOPE])
+    else:
+        creds, _ = google.auth.default(scopes=[SCOPE])
+    creds.refresh(google.auth.transport.requests.Request())
+    return creds.token
+
+
+def run_report(property_id, dims: list[str], metrics: list[str], since: dt.date, until: dt.date,
+               token: str | None = None) -> list[dict]:
+    """runReport з пагінацією; повертає список відповідей (сторінок) у форматі API (camelCase)."""
+    import requests
+    token = token or _token()
+    pages, offset = [], 0
+    while True:
+        body = {"dateRanges": [{"startDate": str(since), "endDate": str(until)}],
+                "dimensions": [{"name": d} for d in dims], "metrics": [{"name": m} for m in metrics],
+                "limit": PAGE, "offset": offset}
+        r = requests.post(API_URL.format(prop=_prop(property_id)), json=body, timeout=120,
+                          headers={"Authorization": f"Bearer {token}"})
+        if r.status_code != 200:
+            try:
+                msg = r.json().get("error", {}).get("message", r.text)
+            except ValueError:
+                msg = r.text
+            raise RuntimeError(f"GA4 API {r.status_code}: {msg[:300]}")
+        page = r.json()
+        pages.append(page)
+        offset += len(page.get("rows") or [])
+        if not page.get("rows") or offset >= int(page.get("rowCount", 0)):
+            return pages
+
+
+def fetch_api(property_id, kind: str, since: dt.date, until: dt.date) -> list[dict]:
+    """Усі звіти для kind ("ads" або "utm") + кеш у raw/ga4/{property}_{kind}.json."""
+    token = _token()
+    responses = []
+    for dims, metrics in API_REPORTS[kind]:
+        responses += run_report(property_id, dims, metrics, since, until, token=token)
+    for r in responses:
+        r["_source"] = "ga4_api"
+    path = ROOT / "raw" / "ga4" / f"{_prop(property_id)}_{kind}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(responses, ensure_ascii=False), encoding="utf-8")
+    rows = sum(len(r.get("rows") or []) for r in responses)
+    print(f"[ga4] API {kind}: {rows} рядків за {since}…{until} → {path.relative_to(ROOT)}", file=sys.stderr)
+    return responses
+
+
+def load(property_id, kind: str, since: dt.date | None = None, until: dt.date | None = None,
+         src: str | None = None) -> pd.DataFrame:
+    """Звіт kind з API або з дампу MCP (див. docstring модуля)."""
+    if source(src) == "api" and since and until:
+        try:
+            return _combine(fetch_api(property_id, kind, since, until))
+        except Exception as e:  # noqa: BLE001 — немає доступу, мережі, бібліотеки: пробуємо дамп
+            print(f"[ga4] API {kind} не вдалося ({e}) — пробую дамп MCP", file=sys.stderr)
+    return load_dump(property_id, kind)
+
+
+def google_ads(property_id: str, basis: str = "orders", since: dt.date | None = None,
+               until: dt.date | None = None, src: str | None = None) -> pd.DataFrame:
     """Google Ads-кампанії з GA4 у форматі src/ingest/google_ads.COLS."""
     from src.ingest.google_ads import COLS
-    df = load_dump(property_id, "ads")
+    df = load(property_id, "ads", since, until, src)
     if df.empty:
         return pd.DataFrame(columns=COLS)
     df = df[~df["sessionGoogleAdsCampaignName"].isin(NOT_SET)].copy()
@@ -121,10 +230,11 @@ def google_ads(property_id: str, basis: str = "orders") -> pd.DataFrame:
     return out[COLS].fillna({"spend": 0.0, "impressions": 0, "clicks": 0, "platform_conv": 0.0, "platform_value": 0.0})
 
 
-def utm_events(property_id: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+def utm_events(property_id: str, since: dt.date | None = None, until: dt.date | None = None,
+               src: str | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Замовлення та ліди з GA4 за UTM у форматі CRM (агреговано: колонка n — кількість подій).
     Непланий трафік отримує порожній utm_source — так само, як органіка в CRM."""
-    df = load_dump(property_id, "utm")
+    df = load(property_id, "utm", since, until, src)
     cols = ["date", "utm_source", "utm_medium", "utm_campaign", "status", "total", "n"]
     if df.empty:
         return pd.DataFrame(columns=cols), pd.DataFrame(columns=cols)

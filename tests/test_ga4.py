@@ -76,3 +76,98 @@ def test_synthetic_dump_is_flagged(tmp_path, monkeypatch):
     assert ga4.SYNTHETIC == {"123456789"}
     assert ads["campaign_name"].nunique() == 3 and ads["spend"].gt(0).all()
     assert set(orders.loc[orders["utm_source"] != "", "utm_source"]) == {"google"}  # органіка/direct — не платні
+
+
+# ---------- GA4 Data API ----------
+def _api_page(dims, metrics, rows, row_count):
+    return {"dimensionHeaders": [{"name": d} for d in dims],
+            "metricHeaders": [{"name": m, "type": "TYPE_FLOAT"} for m in metrics],
+            "rows": [{"dimensionValues": [{"value": v} for v in r[:len(dims)]],
+                      "metricValues": [{"value": str(v)} for v in r[len(dims):]]} for r in rows],
+            "rowCount": row_count, "kind": "analyticsData#runReport"}
+
+
+class _Resp:
+    def __init__(self, data, status=200):
+        self.status_code, self._data, self.text = status, data, json.dumps(data)
+
+    def json(self):
+        return self._data
+
+
+def _fake_api(monkeypatch, tmp_path, pages_by_metric):
+    """pages_by_metric: перша метрика запиту → список сторінок; записує всі тіла запитів."""
+    import requests
+    calls = []
+
+    def post(url, json=None, headers=None, timeout=None):  # noqa: A002
+        calls.append({"url": url, "body": json, "auth": headers["Authorization"]})
+        pages = pages_by_metric[json["metrics"][0]["name"]]
+        return _Resp(pages[json["offset"] // ga4.PAGE])
+
+    monkeypatch.setattr(requests, "post", post)
+    monkeypatch.setattr(ga4, "_token", lambda: "tok")
+    monkeypatch.setattr(ga4, "ROOT", tmp_path)
+    ga4.SYNTHETIC.clear()
+    return calls
+
+
+def test_api_google_ads_two_reports_with_pagination(tmp_path, monkeypatch):
+    monkeypatch.setattr(ga4, "PAGE", 2)
+    dims = ga4.ADS_DIMS
+    cost = ["advertiserAdCost", "advertiserAdImpressions", "advertiserAdClicks"]
+    conv = ["keyEvents", "ecommercePurchases", "purchaseRevenue"]
+    pages = {
+        "advertiserAdCost": [
+            _api_page(dims, cost, [["20261212", "111", "Search Brand", 100, 2000, 90],
+                                   ["20261213", "111", "Search Brand", 120.5, 3000, 150]], 3),
+            _api_page(dims, cost, [["20261213", "222", "PMax", 300, 9000, 200]], 3)],
+        "keyEvents": [_api_page(dims, conv, [["20261213", "111", "Search Brand", 20, 8, 640.0]], 1)],
+    }
+    calls = _fake_api(monkeypatch, tmp_path, pages)
+    df = ga4.google_ads("properties/123456789", "orders", dt.date(2026, 12, 1), dt.date(2026, 12, 13), "api")
+
+    assert len(calls) == 3 and all(c["auth"] == "Bearer tok" for c in calls)
+    assert calls[0]["url"].endswith("/properties/123456789:runReport")
+    assert calls[0]["body"]["dateRanges"] == [{"startDate": "2026-12-01", "endDate": "2026-12-13"}]
+    assert [c["body"]["offset"] for c in calls] == [0, 2, 0]
+    assert len(df) == 3 and df["spend"].sum() == 520.5
+    r = df[(df["campaign_id"] == "111") & (df["date"] == "2026-12-13")].iloc[0]
+    assert (r["spend"], r["clicks"], r["platform_conv"], r["platform_value"]) == (120.5, 150, 8, 640.0)
+    # кеш у форматі дампу: офлайн-режим читає те саме
+    cached = ga4.load_dump("123456789", "ads")
+    assert cached["advertiserAdCost"].sum() == 520.5 and not ga4.SYNTHETIC
+
+
+def test_api_utm_feeds_crm_join(tmp_path, monkeypatch):
+    dims = ga4.UTM_DIMS
+    pages = {"keyEvents": [_api_page(dims, ga4.UTM_METRICS, [
+        ["20261213", "facebook", "paid", "Prospecting UA", "Paid Social", 30, 12, 480.0],
+        ["20261213", "google", "organic", "(organic)", "Organic Search", 50, 20, 800.0]], 2)]}
+    _fake_api(monkeypatch, tmp_path, pages)
+    monkeypatch.setenv("GA4_SERVICE_ACCOUNT_JSON", "{}")  # ga4_source не задано → api
+    from src.ingest import crm
+    client = {"id": "x", "source": "meta_api", "ga4_property_id": "123456789", "crm": {"type": "ga4"}}
+    orders, leads = crm.load(client, dt.date(2026, 12, 1), dt.date(2026, 12, 13))
+    assert orders["n"].sum() == 32 and leads["n"].sum() == 80
+    assert set(orders["utm_campaign"]) == {"Prospecting UA", ""}
+
+
+def test_api_error_falls_back_to_dump(tmp_path, monkeypatch, capsys):
+    import requests
+    monkeypatch.setattr(ga4, "_token", lambda: "tok")
+    monkeypatch.setattr(requests, "post", lambda *a, **k: _Resp({"error": {"message": "User does not have sufficient permissions"}}, 403))
+    dims = ["date", "sessionGoogleAdsCampaignId", "sessionGoogleAdsCampaignName"]
+    _write(tmp_path, monkeypatch, "123456789_ads.json",
+           _resp(dims, ["advertiserAdCost"], [["20261213", "111", "Search Brand", 50]]))
+    df = ga4.google_ads("123456789", "orders", dt.date(2026, 12, 1), dt.date(2026, 12, 13), "api")
+    assert df["spend"].sum() == 50
+    assert "GA4 API 403: User does not have sufficient permissions" in capsys.readouterr().err
+
+
+def test_source_selection(monkeypatch):
+    monkeypatch.delenv("GA4_SERVICE_ACCOUNT_JSON", raising=False)
+    monkeypatch.delenv("GOOGLE_APPLICATION_CREDENTIALS", raising=False)
+    assert ga4.source(None) == "mcp" and ga4.source("api") == "api"
+    monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", "/x.json")
+    assert ga4.source(None) == "api" and ga4.source("mcp") == "mcp"

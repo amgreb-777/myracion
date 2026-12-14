@@ -56,6 +56,7 @@ jobs:
           GOOGLE_ADS_REFRESH_TOKEN: ${{ secrets.GOOGLE_ADS_REFRESH_TOKEN }}
           GOOGLE_ADS_LOGIN_CUSTOMER_ID: ${{ secrets.GOOGLE_ADS_LOGIN_CUSTOMER_ID }}
           KEYCRM_API_KEY: ${{ secrets.KEYCRM_API_KEY }}
+          GA4_SERVICE_ACCOUNT_JSON: ${{ secrets.GA4_SERVICE_ACCOUNT_JSON }}
         run: |
           args="--config $CFG --all-clients --mode weekly"
           [ -n "${{ github.event.inputs.date }}" ] && args="$args --date ${{ github.event.inputs.date }}"

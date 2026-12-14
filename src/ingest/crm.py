@@ -53,7 +53,7 @@ def load(client: dict, since: dt.date, until: dt.date) -> tuple[pd.DataFrame, pd
     elif crm.get("type") == "ga4" and client.get("ga4_property_id"):
         # GA4 замість CRM: агреговані конверсії за UTM, колонка n — кількість подій у рядку
         from src.ingest import ga4
-        o, l = ga4.utm_events(client["ga4_property_id"])
+        o, l = ga4.utm_events(client["ga4_property_id"], since, until, client.get("ga4_source"))
         o = o[(o["date"] >= str(since)) & (o["date"] <= str(until))].copy()
         l = l[(l["date"] >= str(since)) & (l["date"] <= str(until))].copy()
         return o, l

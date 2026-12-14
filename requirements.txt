@@ -3,6 +3,7 @@ pyyaml>=6.0
 requests>=2.31
 anthropic>=2.20
 pydantic>=2.6
+google-auth>=2.30   # GA4 Data API (ga4_source: api)
 pytest>=8.0
 # необов'язково: MCP-сервер CRM для Claude Code (src/mcp_crm.py)
 mcp>=1.2
