@@ -58,12 +58,19 @@ def why(client_id: str, query: str) -> str:
     end = dt.date.today() - dt.timedelta(days=1)
     fact, _ = build_fact(c, end - dt.timedelta(days=13), end)
     df = add_metrics(fact, c)
-    g = df[df["campaign_name"].str.lower().str.contains(query.lower())]
-    if g.empty:
+    hits = df[df["campaign_name"].str.lower().str.contains(query.lower(), regex=False)]
+    if hits.empty:
         return "Кампанію не знайдено."
-    lines = [f"<b>{html.escape(g['campaign_name'].iloc[0])}</b> — 14 днів", "дата | витрати | конв. | CPA | CTR"]
+    # кілька збігів — показуємо найбільшу за витратами, решту перелічуємо
+    keys = hits.groupby(["platform", "campaign_id", "campaign_name"])["spend"].sum().sort_values(ascending=False)
+    plat, cid, name = keys.index[0]
+    g = hits[(hits["platform"] == plat) & (hits["campaign_id"] == cid)]
+    lines = [f"<b>{html.escape(name)}</b> — 14 днів", "дата | витрати | конв. | CPA | CTR"]
     for r in g.sort_values("date").itertuples():
         lines.append(f"{r.date[5:]} | {r.spend:.0f} | {r.conv:.0f} | {r.cpa:.2f} | {r.ctr:.2f}%")
+    if len(keys) > 1:
+        others = ", ".join(html.escape(k[2]) for k in keys.index[1:6])
+        lines.append(f"\nТакож знайдено: {others} — уточніть назву.")
     lines.append("\nГлибокий розбір з оголошеннями: <code>/why</code> у Claude Code (MCP Meta/Google Ads).")
     return "\n".join(lines)
 
@@ -90,7 +97,7 @@ def handle(update: dict) -> None:
         elif cmd == "/why" and len(args) >= 2:
             call("sendMessage", chat_id=chat, text=why(args[0], " ".join(args[1:])), parse_mode="HTML")
         else:
-            call("sendMessage", chat_id=chat, text=__doc__.split("\n\n", 1)[1])
+            call("sendMessage", chat_id=chat, text=__doc__.strip().split("\n\n")[-1])
     except Exception as e:  # noqa: BLE001 — відповідаємо користувачу, а не падаємо
         call("sendMessage", chat_id=chat, text=f"Помилка: {html.escape(str(e))}")
 
