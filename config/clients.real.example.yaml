@@ -1,0 +1,20 @@
+# Скопіюйте у config/clients.real.yaml (файл у .gitignore) і заповніть.
+# source:
+#   meta_mcp  — дані з raw/meta/{account}.json, вивантажені через Meta Ads MCP
+#               (scripts/extract_mcp_dump.py) у Claude Code
+#   meta_api  — напряму Marketing API, токен у META_ACCESS_TOKEN
+# google_customer_id без токенів Google Ads API пропускається з попередженням.
+# kpi.data: platform — поки немає CRM, CPA/ROAS рахуємо з конверсій платформи.
+defaults:
+  llm: { model: claude-opus-5-5, effort: medium, max_tokens: 16000 }
+
+clients:
+  my_client:
+    name: "Мій клієнт"
+    currency: USD
+    meta_account_id: "act_<id>"
+    google_customer_id: null
+    source: meta_mcp
+    kpi: { basis: orders, data: platform }
+    targets: { cpa: 3.0, roas: 15.0, monthly_budget: 40000 }   # припущення, уточнити
+    deliver: { telegram_chat: "${TG_CHAT_MY_CLIENT}", sheet_id: "${SHEET_ID}" }

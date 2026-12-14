@@ -1,0 +1,5 @@
+run_id,client,mode,report_date,started_at,duration_s,rows_ingested,flags_crit,flags_warn,flags_info,tokens_in,tokens_out,cost_usd,llm_status,delivered_at,status,error
+49becf63,client_a,daily,2026-12-13,2026-12-14T12:08:01,0.23,414,3,1,1,0,0,0.0,claude_code,,ok,
+67cea727,client_a,weekly,2026-12-13,2026-12-14T12:08:01,0.32,459,8,7,1,0,0,0.0,claude_code,,ok,
+61618b6c,client_b,daily,2026-12-13,2026-12-14T12:08:02,0.22,322,0,1,0,,,,disabled,,ok,
+09106fba,client_c,daily,2026-12-13,2026-12-14T12:08:02,0.23,322,0,1,0,,,,disabled,,ok,

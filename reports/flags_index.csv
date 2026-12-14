@@ -1,0 +1,8 @@
+run_id,idx,client,date,severity,rules
+49becf63,0,client_a,2026-12-13,crit,cpa_vs_target;zscore_cpa;roas_drop
+49becf63,1,client_a,2026-12-13,crit,zero_delivery
+49becf63,2,client_a,2026-12-13,crit,zscore_cpm;spend_jump
+49becf63,3,client_a,2026-12-13,warn,tracking_gap
+49becf63,4,client_a,2026-12-13,info,creative_fatigue
+61618b6c,0,client_b,2026-12-13,warn,zscore_ctr
+09106fba,0,client_c,2026-12-13,warn,zscore_ctr;zscore_cpm

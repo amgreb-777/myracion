@@ -1,0 +1,8 @@
+pandas>=2.2
+pyyaml>=6.0
+requests>=2.31
+anthropic>=2.20
+pydantic>=2.6
+pytest>=8.0
+# необов'язково: MCP-сервер CRM для Claude Code (src/mcp_crm.py)
+mcp>=1.2

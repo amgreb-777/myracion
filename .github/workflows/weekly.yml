@@ -1,0 +1,71 @@
+name: Daily Pulse — weekly
+
+on:
+  schedule:
+    # понеділок 09:30 за Києвом (06:30 UTC влітку, 07:30 UTC взимку)
+    - cron: "30 6,7 * * 1"
+  workflow_dispatch:
+    inputs:
+      date: { description: "Дата звіту YYYY-MM-DD кінця тижня (порожньо = вчора)", required: false }
+
+concurrency: { group: daily-pulse-weekly, cancel-in-progress: false }
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: guard — лише о 09:xx за Києвом
+        if: github.event_name == 'schedule'
+        run: |
+          h=$(TZ=Europe/Kyiv date +%H)
+          echo "Kyiv hour: $h"; [ "$h" = "09" ] || { echo "skip"; echo "SKIP=1" >> "$GITHUB_ENV"; }
+      - uses: actions/checkout@v4
+        if: env.SKIP != '1'
+      - uses: actions/setup-python@v5
+        if: env.SKIP != '1'
+        with: { python-version: "3.12", cache: pip }
+      - if: env.SKIP != '1'
+        run: pip install -r requirements.txt
+      - name: config
+        if: env.SKIP != '1'
+        env: { CLIENTS_REAL_YAML: "${{ secrets.CLIENTS_REAL_YAML }}" }
+        run: |
+          if [ -n "$CLIENTS_REAL_YAML" ]; then
+            printf '%s' "$CLIENTS_REAL_YAML" > config/clients.real.yaml
+            echo "CFG=config/clients.real.yaml" >> "$GITHUB_ENV"
+          else
+            python scripts/gen_synthetic.py
+            echo "CFG=config/clients.yaml" >> "$GITHUB_ENV"
+          fi
+      - name: run
+        if: env.SKIP != '1'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          # реальні chat id можна вписати прямо в секрет CLIENTS_REAL_YAML
+          TG_CHAT_CLIENT_A: ${{ secrets.TG_CHAT_CLIENT_A }}
+          TG_CHAT_CLIENT_B: ${{ secrets.TG_CHAT_CLIENT_B }}
+          TG_CHAT_CLIENT_C: ${{ secrets.TG_CHAT_CLIENT_C }}
+          SHEET_ID: ${{ secrets.SHEET_ID }}
+          SHEETS_WEBHOOK_URL: ${{ secrets.SHEETS_WEBHOOK_URL }}
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          GOOGLE_ADS_DEVELOPER_TOKEN: ${{ secrets.GOOGLE_ADS_DEVELOPER_TOKEN }}
+          GOOGLE_ADS_CLIENT_ID: ${{ secrets.GOOGLE_ADS_CLIENT_ID }}
+          GOOGLE_ADS_CLIENT_SECRET: ${{ secrets.GOOGLE_ADS_CLIENT_SECRET }}
+          GOOGLE_ADS_REFRESH_TOKEN: ${{ secrets.GOOGLE_ADS_REFRESH_TOKEN }}
+          GOOGLE_ADS_LOGIN_CUSTOMER_ID: ${{ secrets.GOOGLE_ADS_LOGIN_CUSTOMER_ID }}
+          KEYCRM_API_KEY: ${{ secrets.KEYCRM_API_KEY }}
+        run: |
+          args="--config $CFG --all-clients --mode weekly"
+          [ -n "${{ github.event.inputs.date }}" ] && args="$args --date ${{ github.event.inputs.date }}"
+          python -m src.run $args
+      - uses: actions/upload-artifact@v4
+        if: env.SKIP != '1' && always()
+        with:
+          name: weekly-pulse-${{ github.run_id }}
+          path: |
+            reports/**/*.md
+            reports/**/*.html
+            runs*.csv
+          retention-days: 30

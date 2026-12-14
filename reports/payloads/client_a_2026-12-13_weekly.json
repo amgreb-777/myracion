@@ -1,0 +1,299 @@
+{
+ "mode": "weekly",
+ "client": "Client A — e-commerce",
+ "date": "2026-12-13",
+ "period": "2026-12-07 — 2026-12-13",
+ "prev_period": "2026-11-30 — 2026-12-06",
+ "currency": "USD",
+ "kpi": {
+  "basis": "orders",
+  "data": "crm",
+  "conv_label": "Замовлення (CRM)"
+ },
+ "targets": {
+  "cpa": 25.0,
+  "roas": 4.0,
+  "monthly_budget": 128000.0
+ },
+ "total": {
+  "spend": 29191.32,
+  "conv": 1706.59,
+  "revenue": 186033.2,
+  "cpa": 17.11,
+  "roas": 6.37,
+  "ctr": 1.46,
+  "spend_wow": -0.01,
+  "conv_wow": -0.08,
+  "revenue_wow": -0.07,
+  "cpa_wow": 0.08,
+  "roas_wow": -0.06,
+  "ctr_wow": -0.01
+ },
+ "channels": [
+  {
+   "platform": "google",
+   "spend": 10938.36,
+   "spend_prev": 10997.0,
+   "spend_wow": -0.01,
+   "conv": 702.34,
+   "conv_prev": 789.9,
+   "conv_wow": -0.11,
+   "revenue": 77338.76,
+   "revenue_prev": 85970.03,
+   "revenue_wow": -0.1,
+   "cpa": 15.57,
+   "cpa_prev": 13.92,
+   "cpa_wow": 0.12,
+   "roas": 7.07,
+   "roas_prev": 7.82,
+   "roas_wow": -0.1
+  },
+  {
+   "platform": "meta",
+   "spend": 18252.96,
+   "spend_prev": 18536.7,
+   "spend_wow": -0.02,
+   "conv": 1004.25,
+   "conv_prev": 1070.91,
+   "conv_wow": -0.06,
+   "revenue": 108694.44,
+   "revenue_prev": 114251.63,
+   "revenue_wow": -0.05,
+   "cpa": 18.18,
+   "cpa_prev": 17.31,
+   "cpa_wow": 0.05,
+   "roas": 5.95,
+   "roas_prev": 6.16,
+   "roas_wow": -0.03
+  }
+ ],
+ "top3": [
+  {
+   "platform": "google",
+   "campaign": "Search Brand",
+   "spend": 1163.97,
+   "roas": 16.88,
+   "cpa": 7.19,
+   "conv": 161.88
+  },
+  {
+   "platform": "meta",
+   "campaign": "Retargeting Video",
+   "spend": 1375.84,
+   "roas": 9.72,
+   "cpa": 10.13,
+   "conv": 135.8
+  },
+  {
+   "platform": "meta",
+   "campaign": "Retargeting Catalog",
+   "spend": 1589.28,
+   "roas": 9.12,
+   "cpa": 10.71,
+   "conv": 148.34
+  }
+ ],
+ "bottom3": [
+  {
+   "platform": "meta",
+   "campaign": "Prospecting Broad",
+   "spend": 7145.3,
+   "roas": 4.18,
+   "cpa": 26.36,
+   "conv": 271.02
+  },
+  {
+   "platform": "google",
+   "campaign": "Search Generic",
+   "spend": 3626.5,
+   "roas": 5.12,
+   "cpa": 20.8,
+   "conv": 174.31
+  },
+  {
+   "platform": "google",
+   "campaign": "Performance Max",
+   "spend": 4108.91,
+   "roas": 5.47,
+   "cpa": 19.99,
+   "conv": 205.56
+  }
+ ],
+ "flags_week": [
+  {
+   "date": "2026-12-07",
+   "severity": "warn",
+   "title": "Увага · Google «Performance Max»",
+   "rules": [
+    "roas_drop"
+   ]
+  },
+  {
+   "date": "2026-12-07",
+   "severity": "warn",
+   "title": "Увага · Meta «Retargeting Video»",
+   "rules": [
+    "zscore_ctr"
+   ]
+  },
+  {
+   "date": "2026-12-08",
+   "severity": "crit",
+   "title": "Критично · Google «Performance Max»",
+   "rules": [
+    "zscore_cpm",
+    "roas_drop"
+   ]
+  },
+  {
+   "date": "2026-12-08",
+   "severity": "crit",
+   "title": "Критично · Meta «Retargeting Catalog»",
+   "rules": [
+    "zscore_ctr",
+    "roas_drop"
+   ]
+  },
+  {
+   "date": "2026-12-08",
+   "severity": "warn",
+   "title": "Увага · Meta «Prospecting Broad»",
+   "rules": [
+    "zscore_cpm"
+   ]
+  },
+  {
+   "date": "2026-12-09",
+   "severity": "crit",
+   "title": "Критично · Meta «Retargeting Video»",
+   "rules": [
+    "zscore_cpa"
+   ]
+  },
+  {
+   "date": "2026-12-09",
+   "severity": "crit",
+   "title": "Критично · Google «Search Brand»",
+   "rules": [
+    "zscore_ctr"
+   ]
+  },
+  {
+   "date": "2026-12-10",
+   "severity": "warn",
+   "title": "Увага · Google «Performance Max»",
+   "rules": [
+    "zscore_ctr"
+   ]
+  },
+  {
+   "date": "2026-12-10",
+   "severity": "warn",
+   "title": "Увага · Google «Search Generic»",
+   "rules": [
+    "zscore_cr"
+   ]
+  },
+  {
+   "date": "2026-12-12",
+   "severity": "crit",
+   "title": "Критично · Meta «Prospecting Broad»",
+   "rules": [
+    "zscore_cpa",
+    "zscore_cr",
+    "cpa_vs_target",
+    "roas_drop"
+   ]
+  },
+  {
+   "date": "2026-12-12",
+   "severity": "warn",
+   "title": "Увага · Meta «Advantage+ Shopping»",
+   "rules": [
+    "zscore_cpa",
+    "zscore_cr"
+   ]
+  },
+  {
+   "date": "2026-12-13",
+   "severity": "crit",
+   "title": "Критично · Meta «Prospecting Broad»",
+   "rules": [
+    "cpa_vs_target",
+    "zscore_cpa",
+    "roas_drop"
+   ]
+  },
+  {
+   "date": "2026-12-13",
+   "severity": "crit",
+   "title": "Критично · Meta «Retargeting Catalog»",
+   "rules": [
+    "zero_delivery"
+   ]
+  },
+  {
+   "date": "2026-12-13",
+   "severity": "crit",
+   "title": "Критично · Google «Search Brand»",
+   "rules": [
+    "zscore_cpm",
+    "spend_jump"
+   ]
+  },
+  {
+   "date": "2026-12-13",
+   "severity": "warn",
+   "title": "Увага · трекінг",
+   "rules": [
+    "tracking_gap"
+   ]
+  },
+  {
+   "date": "2026-12-13",
+   "severity": "info",
+   "title": "Інфо · Meta «Retargeting Video»",
+   "rules": [
+    "creative_fatigue"
+   ]
+  }
+ ],
+ "flag_counts": {
+  "roas_drop": 5.0,
+  "zscore_ctr": 4.0,
+  "zscore_cpm": 3.0,
+  "zscore_cpa": 4.0,
+  "zscore_cr": 3.0,
+  "cpa_vs_target": 2.0,
+  "zero_delivery": 1.0,
+  "spend_jump": 1.0,
+  "tracking_gap": 1.0,
+  "creative_fatigue": 1.0
+ },
+ "feedback": {
+  "useful": 0.0,
+  "false_alarm": 0.0,
+  "knew": 0.0
+ },
+ "pacing": {
+  "mtd_spend": 54603.19,
+  "budget": 128000.0,
+  "budget_share": 0.43,
+  "month_share": 0.42,
+  "pace": 0.02,
+  "forecast": 130207.61,
+  "days_in_month": 31.0,
+  "day": 13.0,
+  "budget_share_pct": 42.7,
+  "month_share_pct": 41.9
+ },
+ "budget_plan": {
+  "per_day": 4077.6,
+  "next_7d": 28543.2,
+  "by_platform": {
+   "google": 10695.5,
+   "meta": 17847.7
+  },
+  "current_per_day": 4170.19
+ }
+}

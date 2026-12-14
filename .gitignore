@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+# реальні дані клієнтів не комітимо (репо публічне)
+raw/
+config/clients.real.yaml
+reports/real/
+runs.real.csv
+feedback.csv

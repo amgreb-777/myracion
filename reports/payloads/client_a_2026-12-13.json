@@ -1,0 +1,336 @@
+{
+ "mode": "daily",
+ "client": "Client A — e-commerce",
+ "date": "2026-12-13",
+ "currency": "USD",
+ "kpi": {
+  "basis": "orders",
+  "data": "crm",
+  "conv_label": "Замовлення (CRM)"
+ },
+ "targets": {
+  "cpa": 25.0,
+  "roas": 4.0,
+  "monthly_budget": 128000.0
+ },
+ "kpi_table": [
+  {
+   "metric": "spend",
+   "label": "Витрати",
+   "yesterday": 4108.35,
+   "avg_7d": 4193.16,
+   "delta": -0.02
+  },
+  {
+   "metric": "conv",
+   "label": "Конверсії",
+   "yesterday": 217.41,
+   "avg_7d": 251.6,
+   "delta": -0.14
+  },
+  {
+   "metric": "revenue",
+   "label": "Дохід",
+   "yesterday": 23226.22,
+   "avg_7d": 27421.93,
+   "delta": -0.15
+  },
+  {
+   "metric": "roas",
+   "label": "ROAS",
+   "yesterday": 5.65,
+   "avg_7d": 6.53,
+   "delta": -0.13
+  },
+  {
+   "metric": "cpa",
+   "label": "CPA",
+   "yesterday": 18.9,
+   "avg_7d": 16.71,
+   "delta": 0.13
+  },
+  {
+   "metric": "ctr",
+   "label": "CTR, %",
+   "yesterday": 1.48,
+   "avg_7d": 1.46,
+   "delta": 0.01
+  },
+  {
+   "metric": "cpm",
+   "label": "CPM",
+   "yesterday": 9.79,
+   "avg_7d": 9.69,
+   "delta": 0.01
+  }
+ ],
+ "pacing": {
+  "mtd_spend": 54603.19,
+  "budget": 128000.0,
+  "budget_share": 0.43,
+  "month_share": 0.42,
+  "pace": 0.02,
+  "forecast": 130207.61,
+  "days_in_month": 31.0,
+  "day": 13.0,
+  "budget_share_pct": 42.7,
+  "month_share_pct": 41.9
+ },
+ "campaigns": [
+  {
+   "platform": "meta",
+   "campaign": "Prospecting Broad",
+   "status": "ACTIVE",
+   "spend": 1090.65,
+   "spend_avg_7d": 1002.19,
+   "conv": 25.31,
+   "conv_avg_7d": 42.39,
+   "cpa": 43.08,
+   "cpa_7d": 23.64,
+   "roas": 2.42,
+   "roas_7d": 4.63,
+   "ctr": 1.3,
+   "ctr_7d": 1.2
+  },
+  {
+   "platform": "meta",
+   "campaign": "Advantage+ Shopping",
+   "status": "ACTIVE",
+   "spend": 739.14,
+   "spend_avg_7d": 685.95,
+   "conv": 38.72,
+   "conv_avg_7d": 38.27,
+   "cpa": 19.09,
+   "cpa_7d": 17.93,
+   "roas": 6.24,
+   "roas_7d": 6.34,
+   "ctr": 1.4,
+   "ctr_7d": 1.43
+  },
+  {
+   "platform": "google",
+   "campaign": "Performance Max",
+   "status": "ACTIVE",
+   "spend": 521.33,
+   "spend_avg_7d": 600.84,
+   "conv": 37.23,
+   "conv_avg_7d": 31.19,
+   "cpa": 14.0,
+   "cpa_7d": 19.26,
+   "roas": 7.38,
+   "roas_7d": 5.7,
+   "ctr": 1.12,
+   "ctr_7d": 1.09
+  },
+  {
+   "platform": "google",
+   "campaign": "Search Generic",
+   "status": "ACTIVE",
+   "spend": 529.87,
+   "spend_avg_7d": 520.73,
+   "conv": 17.87,
+   "conv_avg_7d": 26.78,
+   "cpa": 29.65,
+   "cpa_7d": 19.45,
+   "roas": 3.89,
+   "roas_7d": 5.45,
+   "ctr": 4.93,
+   "ctr_7d": 4.92
+  },
+  {
+   "platform": "meta",
+   "campaign": "Prospecting Lookalike",
+   "status": "ACTIVE",
+   "spend": 510.84,
+   "spend_avg_7d": 478.89,
+   "conv": 31.27,
+   "conv_avg_7d": 24.46,
+   "cpa": 16.34,
+   "cpa_7d": 19.58,
+   "roas": 6.41,
+   "roas_7d": 5.76,
+   "ctr": 1.27,
+   "ctr_7d": 1.31
+  },
+  {
+   "platform": "google",
+   "campaign": "Shopping",
+   "status": "ACTIVE",
+   "spend": 269.72,
+   "spend_avg_7d": 300.02,
+   "conv": 16.38,
+   "conv_avg_7d": 22.6,
+   "cpa": 16.47,
+   "cpa_7d": 13.28,
+   "roas": 6.49,
+   "roas_7d": 7.85,
+   "ctr": 1.32,
+   "ctr_7d": 1.2
+  },
+  {
+   "platform": "meta",
+   "campaign": "Retargeting Catalog",
+   "status": "ACTIVE",
+   "spend": 0.0,
+   "spend_avg_7d": 258.05,
+   "conv": 0.0,
+   "conv_avg_7d": 24.62,
+   "cpa": null,
+   "cpa_7d": 10.48,
+   "roas": null,
+   "roas_7d": 9.24,
+   "ctr": null,
+   "ctr_7d": 1.9
+  },
+  {
+   "platform": "meta",
+   "campaign": "Retargeting Video",
+   "status": "ACTIVE",
+   "spend": 192.94,
+   "spend_avg_7d": 193.54,
+   "conv": 17.87,
+   "conv_avg_7d": 19.28,
+   "cpa": 10.8,
+   "cpa_7d": 10.04,
+   "roas": 8.28,
+   "roas_7d": 10.04,
+   "ctr": 0.92,
+   "ctr_7d": 1.22
+  },
+  {
+   "platform": "google",
+   "campaign": "Search Brand",
+   "status": "ACTIVE",
+   "spend": 253.86,
+   "spend_avg_7d": 152.94,
+   "conv": 32.76,
+   "conv_avg_7d": 22.02,
+   "cpa": 7.75,
+   "cpa_7d": 6.95,
+   "roas": 13.6,
+   "roas_7d": 17.89,
+   "ctr": 16.02,
+   "ctr_7d": 14.25
+  }
+ ],
+ "platforms": [
+  "google",
+  "meta"
+ ],
+ "flags": [
+  {
+   "severity": "crit",
+   "title": "Критично · Meta «Prospecting Broad»",
+   "rules": [
+    "cpa_vs_target",
+    "zscore_cpa",
+    "roas_drop"
+   ],
+   "details": [
+    "CPA 43.08 при цілі 25 (1.7×), 2-й день поспіль; витрати 1 091, конверсій 25",
+    "CPA 43.08 проти середнього 14д 24.81 (z = 2.5)",
+    "ROAS 2.42 проти середнього 7д 4.62 (-48%)"
+   ],
+   "values": {
+    "cpa_vs_target": {
+     "cpa": 43.08,
+     "target": 25.0,
+     "ratio": 1.72,
+     "days_in_row": 2.0,
+     "spend": 1090.65,
+     "conv": 25.31
+    },
+    "zscore_cpa": {
+     "value": 43.08,
+     "mean_14d": 24.81,
+     "z": 2.54
+    },
+    "roas_drop": {
+     "roas": 2.42,
+     "roas_7d": 4.62,
+     "ratio": 0.52
+    }
+   }
+  },
+  {
+   "severity": "crit",
+   "title": "Критично · Meta «Retargeting Catalog»",
+   "rules": [
+    "zero_delivery"
+   ],
+   "details": [
+    "активна, бюджет 275/день, витрати 0 — перевірити оплату, статус і модерацію оголошень"
+   ],
+   "values": {
+    "zero_delivery": {
+     "spend": 0.0,
+     "daily_budget": 275.0,
+     "spend_prev3": 847.42
+    }
+   }
+  },
+  {
+   "severity": "crit",
+   "title": "Критично · Google «Search Brand»",
+   "rules": [
+    "zscore_cpm",
+    "spend_jump"
+   ],
+   "details": [
+    "CPM 105 проти середнього 14д 59 (z = 27.5)",
+    "витрати 254 проти медіани 7д 155 (+64%), CPC +58%"
+   ],
+   "values": {
+    "zscore_cpm": {
+     "value": 104.56,
+     "mean_14d": 59.0,
+     "z": 27.46
+    },
+    "spend_jump": {
+     "spend": 253.86,
+     "spend_median_7d": 155.17,
+     "change": 0.64,
+     "cpc": 0.65,
+     "cpc_7d": 0.41
+    }
+   }
+  },
+  {
+   "severity": "warn",
+   "title": "Увага · трекінг",
+   "rules": [
+    "tracking_gap"
+   ],
+   "details": [
+    "без utm_campaign 36% платних замовлень при нормі до 20%; Meta показує 173 конверсій, у CRM з utm_source facebook — 120 (+44%)"
+   ],
+   "values": {
+    "tracking_gap": {
+     "unattributed_share": 0.36,
+     "mismatch": {
+      "meta": 0.44,
+      "google": 0.03
+     },
+     "attribution_factor": 1.49
+    }
+   }
+  },
+  {
+   "severity": "info",
+   "title": "Інфо · Meta «Retargeting Video»",
+   "rules": [
+    "creative_fatigue"
+   ],
+   "details": [
+    "frequency 7д 4.6, CTR -31% до бейзлайну при CPM -2% — потрібні нові креативи"
+   ],
+   "values": {
+    "creative_fatigue": {
+     "frequency_7d": 4.6,
+     "ctr_change": -0.31,
+     "cpm_change": -0.02
+    }
+   }
+  }
+ ]
+}

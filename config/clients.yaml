@@ -1,0 +1,34 @@
+# Синтетичні клієнти для здачі (дані: python scripts/gen_synthetic.py)
+# Реальні клієнти — config/clients.real.yaml (у .gitignore), шаблон: clients.real.example.yaml
+defaults:
+  llm: { model: claude-opus-5-5, effort: medium, max_tokens: 16000 }
+  timezone: Europe/Kyiv
+
+clients:
+  client_a:
+    name: "Client A — e-commerce"
+    currency: USD
+    meta_account_id: "act_0000000001"
+    google_customer_id: "000-000-0001"
+    source: synthetic
+    kpi: { basis: orders, data: crm }        # CPA = витрати / замовлення CRM
+    targets: { cpa: 25, roas: 4.0, monthly_budget: 128000 }
+    deliver: { telegram_chat: "${TG_CHAT_CLIENT_A}", sheet_id: "${SHEET_ID}" }
+  client_b:
+    name: "Client B — клініка (ліди)"
+    currency: UAH
+    meta_account_id: "act_0000000002"
+    google_customer_id: "000-000-0002"
+    source: synthetic
+    kpi: { basis: leads, data: crm }         # CPA = витрати / ліди CRM
+    targets: { cpa: 300, roas: 3.0, monthly_budget: 1100000 }
+    deliver: { telegram_chat: "${TG_CHAT_CLIENT_B}", sheet_id: "${SHEET_ID}" }
+  client_c:
+    name: "Client C — онлайн-школа"
+    currency: USD
+    meta_account_id: "act_0000000003"
+    google_customer_id: "000-000-0003"
+    source: synthetic
+    kpi: { basis: leads, data: crm }
+    targets: { cpa: 8, roas: 2.0, monthly_budget: 71000 }
+    deliver: { telegram_chat: "${TG_CHAT_CLIENT_C}", sheet_id: "${SHEET_ID}" }

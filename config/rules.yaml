@@ -1,0 +1,9 @@
+# Пороги аномалій (Частина 1.4). Міняє тімлід через PR.
+min_volume: { impressions: 1000, clicks: 30 }   # захист від шуму
+spend_jump: { warn: 0.40, crit: 0.80, min_delta_share: 0.015 }  # spend_d / медіана 7д − 1; |Δ| ≥ 1.5% денних витрат клієнта
+zscore: { metrics: [cpa, ctr, cpm, cr], window: 14, min_periods: 7, warn: 2.5, crit: 3.5 }
+cpa_vs_target: { warn: 1.3, crit_days_in_row: 2, min_conversions: 5 }
+roas_drop: { warn: 0.7, crit: 0.5, min_orders: 20 }  # ROAS_d / середнє 7д; на малих обсягах — шум
+pacing: { warn: 0.15, crit: 0.30 }
+tracking_gap: { mismatch: 0.35, unattributed: 0.20, crit: 0.60 }
+creative_fatigue: { frequency_7d: 4.0, ctr_drop: 0.30, cpm_stable: 0.15 }
