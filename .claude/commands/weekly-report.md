@@ -5,7 +5,7 @@ allowed-tools: Bash(python -m src.run:*), Read, Write
 ---
 Зроби тижневий звіт Daily Pulse. Аргументи: `$ARGUMENTS`.
 
-1. Для `meta_mcp`-клієнтів онови дамп Meta, як у `/daily-report` (50 днів).
+1. Онови дампи Meta і GA4, як у `/daily-report` (50 днів).
 2. `python -m src.run --client <id> --date <дата> --mode weekly --no-deliver --no-llm --payload-out`
 3. Прочитай `reports/payloads/<id>_<дата>_weekly.json` і `prompts/insights_system.md`. Напиши інсайти
    за тиждень: що змінилось WoW і чому, які кампанії масштабувати/різати (з `top`/`bottom`),

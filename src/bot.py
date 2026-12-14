@@ -28,12 +28,12 @@ def call(method, **payload):
 
 
 def flag_lookup(run_id: str, idx: int) -> dict:
-    p = ROOT / "reports" / "flags_index.csv"
-    if p.exists():
-        with open(p, encoding="utf-8") as f:
-            for row in csv.DictReader(f):
-                if row["run_id"] == run_id and int(row["idx"]) == idx:
-                    return row
+    for p in (ROOT / "reports" / "flags_index.csv", ROOT / "reports" / "real" / "flags_index.csv"):
+        if p.exists():
+            with open(p, encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    if row["run_id"] == run_id and int(row["idx"]) == idx:
+                        return row
     return {}
 
 

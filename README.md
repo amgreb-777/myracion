@@ -1,6 +1,6 @@
 # Daily Pulse — AI-агент аналітики реклами
 
-Щодня о 09:00 (Київ) збирає Meta Ads + Google Ads + CRM і зводить їх за UTM. Код рахує метрики та
+Щодня о 09:00 (Київ) збирає Meta Ads + Google Ads (через GA4) + CRM/GA4 і зводить їх за UTM. Код рахує метрики та
 аномалії, Claude пише інсайти та дії, які проходять перевірку чисел. Звіт іде в Telegram (з кнопками
 фідбеку) і Google Sheets, а кожен запуск логується в `runs.csv`. Щопонеділка о 09:30 приходить тижневий
 звіт: тиждень до тижня, топ/аутсайдери та план бюджету.
@@ -15,8 +15,8 @@ pip install -r requirements.txt && python -m src.run --all-clients --date 2026-1
 
 ```
  Meta Ads (MCP / Graph API) ─┐
- Google Ads (MCP / REST)  ───┼─► ingest/* ─► normalize.build_fact ─► metrics ─► anomalies ─► report
- CRM (KeyCRM / CSV)       ───┘     сирі        join за UTM +          CPA, ROAS,   правила +    payload (JSON,
+ GA4 / Google Ads (MCP)   ───┼─► ingest/* ─► normalize.build_fact ─► metrics ─► anomalies ─► report
+ CRM (KeyCRM / CSV / GA4) ───┘     сирі        join за UTM +          CPA, ROAS,   правила +    payload (JSON,
                                    рядки       корекція атрибуції     CTR, pacing  severity     лише числа)
                                                                                                    │
                          ┌─────────────────────────────────────────────────────────────────────────┘
@@ -39,7 +39,7 @@ pip install -r requirements.txt && python -m src.run --all-clients --date 2026-1
 | Шлях | Що це |
 |---|---|
 | `src/run.py` | CLI: `--client/--all-clients`, `--date`, `--mode daily\|weekly`, `--no-llm`, `--no-deliver`, `--payload-out`, `--insights-file` |
-| `src/ingest/{meta,google_ads,crm}.py` | джерела даних: synthetic, Meta MCP-дамп, Meta Graph API, Google Ads REST, KeyCRM, CSV |
+| `src/ingest/{meta,google_ads,ga4,crm}.py` | джерела даних: synthetic, Meta MCP-дамп, Meta Graph API, GA4 MCP-дамп, Google Ads MCP/REST, KeyCRM, CSV |
 | `src/normalize.py` | `fact_daily` (дата × платформа × кампанія) + join CRM за `utm_source/utm_campaign`, корекція неатрибутованого |
 | `src/metrics.py` | CTR, CPC, CPM, CPA, ROAS, CR, pacing |
 | `src/anomalies.py` | правила детектора (див. нижче), групування сигналів у флаги |
@@ -50,7 +50,6 @@ pip install -r requirements.txt && python -m src.run --all-clients --date 2026-1
 | `src/mcp_crm.py` | MCP-сервер `daily-pulse`: CRM-агрегати, payload звіту, історія кампанії |
 | `config/rules.yaml`, `config/clients.yaml` | пороги правил, клієнти (KPI, цілі, бюджети, канали доставки) |
 | `prompts/insights_system.md` | системний промпт для інсайтів |
-| `config/google_ads_mcp_tools.yaml` | Google Ads MCP у режимі лише читання |
 | `.claude/commands/` | `/daily-report`, `/weekly-report`, `/why` для Claude Code |
 | `.github/workflows/` | cron daily (09:00 Київ), weekly (пн 09:30), tests |
 | `scripts/gen_synthetic.py` | 3 клієнти × 60 днів + 5 вшитих аномалій |
@@ -94,53 +93,57 @@ Retargeting Video, нульова доставка Retargeting Catalog) і **0**
 
 - **`daily-pulse`** (`python -m src.mcp_crm`) — `list_clients`, `crm_daily_summary` (лише агрегати,
   без персональних даних), `daily_pulse_payload`, `campaign_history`.
-- **`google-ads`** — офіційний [googleads/google-ads-mcp](https://github.com/googleads/google-ads-mcp),
-  лише на читання (`config/google_ads_mcp_tools.yaml`). Як підключити — див. нижче.
+- **`analytics-mcp`** — офіційний [GA4 MCP](https://github.com/googleanalytics/google-analytics-mcp)
+  (`pipx run analytics-mcp`, ADC зі scope `analytics.readonly`). Якщо GA4 уже підключений як
+  конектор claude.ai, цей запис не потрібен.
 
 **Meta Ads** підключається як конектор claude.ai (Settings → Connectors). Claude Code бачить його
 автоматично, тож у `.mcp.json` його немає. Дані з нього зберігаються в `raw/meta/<account>.json`
 (`source: meta_mcp`). Для cron без людини використовуйте `source: meta_api` + `META_ACCESS_TOKEN`
 (Graph API v21.0).
 
-### Google Ads MCP
+### GA4 замість Google Ads MCP
 
-Сервер запускається локально (stdio) з Application Default Credentials. Окремий OAuth-клієнт
-у конфігу MCP не потрібен.
+GA4 закриває дві задачі одразу (`src/ingest/ga4.py`):
 
-1. **Google Cloud project**: увімкнути
-   [Google Ads API](https://console.cloud.google.com/apis/library/googleads.googleapis.com) і створити
-   OAuth client типу *Desktop app* (APIs & Services → Credentials). Завантажити JSON клієнта.
-2. **Вхід** з доступом до Google Ads (той Google-акаунт, що бачить кабінети або MCC):
-   ```bash
-   gcloud auth application-default login \
-     --scopes=https://www.googleapis.com/auth/adwords,https://www.googleapis.com/auth/cloud-platform \
-     --client-id-file=/шлях/до/client_secret.json
-   ```
-   Команда виведе `Credentials saved to file: [...]` — цей шлях знадобиться далі.
-3. **pipx** (Python 3.11+): `pipx --version`; якщо немає — `python -m pip install --user pipx`.
-4. **Змінні** перед запуском `claude` у корені репозиторію:
-   ```bash
-   export GOOGLE_APPLICATION_CREDENTIALS=~/.config/gcloud/application_default_credentials.json
-   export GOOGLE_CLOUD_PROJECT=<id проєкту>
-   export GOOGLE_ADS_LOGIN_CUSTOMER_ID=<id MCC без дефісів>   # якщо кабінети під менеджерським акаунтом
-   export GOOGLE_ADS_DEVELOPER_TOKEN=<токен>                  # опційно, якщо є
-   ```
-5. **Перевірка**: `claude` → `/mcp` → `google-ads` має бути *connected*. Потім спитати
-   «які Google Ads акаунти мені доступні?» (`customers_list_accessible_customers`).
-6. **Підключення до звіту**: у `config/clients.real.yaml` клієнту додати
-   `google_customer_id: "123-456-7890"` і `google_source: mcp`. Команда `/daily-report` сама зробить
-   `search_search` і збереже `raw/google/<customer_id>.json`. Для великих відповідей є
-   `python scripts/extract_mcp_dump.py <транскрипт.jsonl>`, який витягує дампи і Meta, і Google.
+1. **Google Ads** (`google_source: ga4`). Через зв'язку GA4 ↔ Google Ads звіт `run_report` віддає
+   вартість, покази й кліки по кампаніях: `sessionGoogleAdsCampaign*` × `advertiserAdCost /
+   advertiserAdImpressions / advertiserAdClicks`, плюс `ecommercePurchases`, `keyEvents` і
+   `purchaseRevenue` як конверсії платформи. Дамп лежить у `raw/ga4/<property>_ads.json`.
+   Потрібна активна зв'язка з Google Ads в адмінці GA4 (Product links → Google Ads).
+   Без неї `advertiserAd*` будуть нульові.
+2. **Атрибуція за UTM замість CRM** (`crm: {type: ga4}`). Звіт за `sessionSource / sessionMedium /
+   sessionCampaignName / sessionDefaultChannelGroup` дає покупки, ключові події й дохід. Платним
+   вважається лише трафік каналів Paid* / Display / Cross-network (або medium cpc/paid). Органіка
+   й direct ідуть як «без UTM». Конверсії зводяться з кампаніями Meta і Google так само, як
+   замовлення CRM: за id або назвою кампанії в `utm_campaign`. Дамп лежить у `raw/ga4/<property>_utm.json`.
+   З `kpi.data: crm` CPA і ROAS рахуються за GA4, а не за пікселем. Правило `tracking_gap` тоді
+   ловить розбіжність «піксель Meta vs GA4» і злам UTM.
 
-Для спільного або віддаленого доступу сервер можна розгорнути на Cloud Run у режимі Streamable HTTP
-з OAuth-проксі (`GOOGLE_ADS_MCP_OAUTH_CLIENT_ID/SECRET`, див. README сервера). Потім його URL
-додається в claude.ai як custom connector. Офіційного конектора Google Ads у каталозі claude.ai немає.
-Сторонні (Supermetrics, Windsor.ai, Adspirer) працюють, але дані йдуть через їхні сервери.
+Конфіг клієнта:
 
-**Без MCP (cron, GitHub Actions)**: `google_source: api` + `GOOGLE_ADS_DEVELOPER_TOKEN`,
-`GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_REFRESH_TOKEN`, опційно
-`GOOGLE_ADS_LOGIN_CUSTOMER_ID` (REST v26). Без даних інгест Google повертає порожньо з
-попередженням, а звіт будується лише по Meta.
+```yaml
+ga4_property_id: "<GA4 property id>"
+google_source: ga4
+crm: { type: ga4 }
+kpi: { basis: orders, data: platform }   # → data: crm, коли переконаєтесь, що UTM у Meta проставлені
+```
+
+`/daily-report` сам викликає `run_report` і зберігає дампи. Великі відповіді можна витягти з
+транскрипту: `python scripts/extract_mcp_dump.py <транскрипт.jsonl>` (Meta, Google Ads і GA4).
+
+**Локальний GA4 MCP**, якщо немає конектора claude.ai:
+
+```bash
+gcloud auth application-default login --scopes https://www.googleapis.com/auth/analytics.readonly,https://www.googleapis.com/auth/cloud-platform --client-id-file=/шлях/до/client_secret.json
+export GOOGLE_CLOUD_PROJECT=<id проєкту>   # потім `claude` у корені репозиторію → /mcp → analytics-mcp
+```
+
+**Альтернативи для Google Ads**: `google_source: mcp` (офіційний
+[googleads/google-ads-mcp](https://github.com/googleads/google-ads-mcp), дамп `raw/google/<customer_id>.json`)
+або `google_source: api` (REST v26, `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_CLIENT_ID`,
+`GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_REFRESH_TOKEN`, опційно `GOOGLE_ADS_LOGIN_CUSTOMER_ID`).
+Без даних інгест Google повертає порожньо з попередженням, а звіт будується лише по Meta.
 
 - **CRM** — KeyCRM (`crm: {type: keycrm}`, `KEYCRM_API_KEY`) або CSV-вивантаження. Без CRM
   (`kpi.data: platform`) конверсії/CPA/ROAS беруться з платформ, і звіт прямо про це пише.

@@ -50,6 +50,13 @@ def load(client: dict, since: dt.date, until: dt.date) -> tuple[pd.DataFrame, pd
         key = os.environ[crm.get("api_key_env", "KEYCRM_API_KEY")]
         o = pd.DataFrame(_keycrm("order", since, until, key))
         l = pd.DataFrame(_keycrm("pipelines/cards", since, until, key))
+    elif crm.get("type") == "ga4" and client.get("ga4_property_id"):
+        # GA4 замість CRM: агреговані конверсії за UTM, колонка n — кількість подій у рядку
+        from src.ingest import ga4
+        o, l = ga4.utm_events(client["ga4_property_id"])
+        o = o[(o["date"] >= str(since)) & (o["date"] <= str(until))].copy()
+        l = l[(l["date"] >= str(since)) & (l["date"] <= str(until))].copy()
+        return o, l
     elif crm.get("type") == "csv":
         o = pd.read_csv(ROOT / crm["orders"], dtype=str, keep_default_na=False) if crm.get("orders") else pd.DataFrame()
         l = pd.read_csv(ROOT / crm["leads"], dtype=str, keep_default_na=False) if crm.get("leads") else pd.DataFrame()

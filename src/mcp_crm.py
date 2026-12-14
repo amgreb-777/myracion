@@ -61,7 +61,8 @@ def crm_daily_summary(client_id: str, since: str, until: str) -> str:
             out[name] = []
             continue
         df = df.copy()
-        df["n"] = 1
+        if "n" not in df.columns:  # CRM: рядок = подія; GA4 вже агрегований
+            df["n"] = 1
         agg = {"n": "sum"} | ({"total": "sum"} if name == "orders" else {})
         g = df.groupby(["date", "utm_source", "utm_campaign"], dropna=False).agg(agg).reset_index()
         out[name] = g.to_dict(orient="records")

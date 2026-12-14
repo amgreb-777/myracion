@@ -55,6 +55,11 @@ def _attribute(events: pd.DataFrame, ads: pd.DataFrame) -> pd.DataFrame:
     return e
 
 
+def _w(e: pd.DataFrame) -> pd.Series:
+    """Вага події: 1 для рядка CRM, n для агрегованих джерел (GA4)."""
+    return e["n"].astype(float) if "n" in e.columns else pd.Series(1.0, index=e.index)
+
+
 def build_fact(client: dict, since: dt.date, until: dt.date) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Повертає (fact_daily, attribution_daily)."""
     ads = pd.concat([meta.load(client, since, until), google_ads.load(client, since, until)], ignore_index=True)
@@ -72,8 +77,9 @@ def build_fact(client: dict, since: dt.date, until: dt.date) -> tuple[pd.DataFra
         m = e[e["campaign_id"].notna()] if not e.empty else e
         if m.empty:
             return pd.DataFrame(columns=["date", "platform", "campaign_id", "n", "v"])
+        m = m.assign(_w=_w(m))
         g = m.groupby(["date", "platform", "campaign_id"])
-        res = g.size().rename("n").to_frame()
+        res = g["_w"].sum().rename("n").to_frame()
         res["v"] = g[value_col].sum() if value_col else 0.0
         return res.reset_index()
 
@@ -93,13 +99,14 @@ def build_fact(client: dict, since: dt.date, until: dt.date) -> tuple[pd.DataFra
             att[f"unattr_{name}"] = np.nan
             att[f"paid_{name}"] = 0
             continue
-        p = e[e["paid"]]
-        tot = p.groupby("date").size()
-        un = p[p["campaign_id"].isna()].groupby("date").size()
+        p = e[e["paid"]].assign(_w=lambda x: _w(x))
+        tot = p.groupby("date")["_w"].sum()
+        un = p[p["campaign_id"].isna()].groupby("date")["_w"].sum()
         att[f"paid_{name}"] = att["date"].map(tot).fillna(0)
         att[f"unattr_{name}"] = (att["date"].map(un).fillna(0) / att[f"paid_{name}"].replace(0, np.nan))
         for plat in ("meta", "google"):
-            att[f"crm_{name}_{plat}"] = att["date"].map(p[p["platform"] == plat].groupby("date").size()).fillna(0)
+            att[f"crm_{name}_{plat}"] = att["date"].map(
+                p[p["platform"] == plat].groupby("date")["_w"].sum()).fillna(0)
     for name in ("orders", "leads"):
         u = att[f"unattr_{name}"]
         base = u.shift(1).rolling(7, min_periods=3).median()

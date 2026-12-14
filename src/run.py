@@ -99,7 +99,7 @@ def run_client(client: dict, rules: dict, date: dt.date, mode: str, use_llm: boo
 
         if mode == "daily":
             for i, f in enumerate(rep["flags"]):
-                append_csv(ROOT / "reports" / "flags_index.csv", ["run_id", "idx", "client", "date", "severity", "rules"],
+                append_csv(out_dir / "flags_index.csv", ["run_id", "idx", "client", "date", "severity", "rules"],
                            {"run_id": run_id, "idx": i, "client": client["id"], "date": str(date),
                             "severity": f["severity"], "rules": ";".join(f["rules"])})
         if deliver:
